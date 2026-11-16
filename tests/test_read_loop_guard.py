@@ -26,6 +26,7 @@ BUILDER = get_apps_path() / "agent_builder"
 
 @pytest.fixture
 def stack():
+    """Provide a controlled agent stack for the test."""
     environment = SimpleNamespace(
         env_vars={"generated_files": {"tools/fetch.py": "x = 1\n"}}
     )
@@ -72,8 +73,11 @@ class TestTheContextWindow:
     """The cap that caused the loop in the first place."""
 
     def test_it_holds_a_whole_small_agent(self):
-        """A generated agent is 4-8 files; a window under that evicts a
-        file the task still needs and forces the re-read."""
+        """Check it holds a whole small agent.
+
+        A generated agent is 4-8 files; a window under that evicts a
+        file the task still needs and forces the re-read.
+        """
         options = yaml.safe_load(
             (BUILDER / "tools" / "read_generated_file.yaml").read_text()
         )["options"]

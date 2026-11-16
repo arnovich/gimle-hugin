@@ -19,6 +19,8 @@ class OpenAIModel(Model):
         temperature: Optional[float] = 0,
         max_tokens: int = 4096,
         tool_choice: str = "required",
+        *,
+        client: Optional[Any] = None,
     ):
         """Initialize the OpenAI model.
 
@@ -31,6 +33,7 @@ class OpenAIModel(Model):
             tool_choice: Tool choice mode. "required" forces the model
                 to call a tool, "auto" lets it decide. Defaults to
                 "required" to match Anthropic's "any" behavior.
+            client: Explicit SDK client for managed transport; never serialized.
         """
         super().__init__(
             config={
@@ -40,6 +43,7 @@ class OpenAIModel(Model):
                 "tool_choice": tool_choice,
             }
         )
+        self._client = client
 
     def chat_completion(
         self,
@@ -62,7 +66,7 @@ class OpenAIModel(Model):
             f"Using OpenAI with {self.config=} tools={[t.name for t in tools]}"
         )
 
-        client = openai.OpenAI()
+        client = self._client if self._client is not None else openai.OpenAI()
 
         # Build tools in OpenAI format
         tools_to_use = []
@@ -131,9 +135,9 @@ class OpenAIModel(Model):
         choice = response.choices[0]
         message = choice.message
 
-        input_tokens = response.usage.prompt_tokens if response.usage else 0
+        input_tokens = response.usage.prompt_tokens if response.usage else None
         output_tokens = (
-            response.usage.completion_tokens if response.usage else 0
+            response.usage.completion_tokens if response.usage else None
         )
 
         logging.debug(

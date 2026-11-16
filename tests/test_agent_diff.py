@@ -36,7 +36,7 @@ TEMPLATE = "name: demo_system\ntemplate: You are a demo agent.\n"
 
 @pytest.fixture
 def agent_dir(tmp_path):
-    """An agent on disk to diff against."""
+    """Create an agent on disk to compare against."""
     root = tmp_path / "demo_agent"
     for key, content in {
         "configs/demo.yaml": CONFIG,

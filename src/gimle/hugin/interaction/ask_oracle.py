@@ -263,7 +263,6 @@ class AskOracle(Interaction):
             True if the ask oracle interaction was successful, False otherwise.
         """
         from gimle.hugin.interaction.oracle_response import OracleResponse
-        from gimle.hugin.llm.completion import chat_completion
 
         if self.prompt is None:
             raise ValueError("AskOracle prompt is None")
@@ -321,7 +320,7 @@ class AskOracle(Interaction):
             self.stack.agent.session.id,
             route=self.stack.agent.config.name,
         ):
-            assistant_response = chat_completion(
+            assistant_response = self.stack.agent.session.complete(
                 system_prompt=system_prompt,
                 messages=interaction_messages,
                 tools=tools,

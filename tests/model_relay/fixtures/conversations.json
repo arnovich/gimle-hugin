@@ -1,0 +1,330 @@
+{
+  "provenance": "Hand-authored synthetic contract fixtures. Not captured CLI/provider traffic. No admitted model, proof execution, pricing or authority.",
+  "examples": [
+    {
+      "name": "hugin-chat-tool-handoff",
+      "dialect": "openai-chat/fixture-v1",
+      "requests": [
+        {
+          "model": "fixture-model-not-admitted",
+          "messages": [
+            {
+              "role": "system",
+              "content": "Review the saved evidence."
+            },
+            {
+              "role": "user",
+              "content": "Fetch saved-proof-a."
+            }
+          ],
+          "max_completion_tokens": 128,
+          "parallel_tool_calls": false,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "taskvalet_fetch_evidence",
+                "description": "Read checked evidence through the claim-bound broker",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "proof": {
+                      "type": "string",
+                      "enum": [
+                        "saved-proof-a",
+                        "saved-proof-b"
+                      ]
+                    },
+                    "options": {
+                      "type": "object",
+                      "properties": {
+                        "include_source": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "proof"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "model": "fixture-model-not-admitted",
+          "messages": [
+            {
+              "role": "system",
+              "content": "Review the saved evidence."
+            },
+            {
+              "role": "user",
+              "content": "Fetch saved-proof-a."
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_fixture_a",
+                  "type": "function",
+                  "function": {
+                    "name": "taskvalet_fetch_evidence",
+                    "arguments": "{\"proof\":\"saved-proof-a\",\"options\":{\"include_source\":false}}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "call_fixture_a",
+              "content": "{\"checked\":true,\"receipt\":\"saved-receipt-a\"}"
+            }
+          ],
+          "max_completion_tokens": 128,
+          "parallel_tool_calls": false,
+          "tools": [
+            {
+              "type": "function",
+              "function": {
+                "name": "taskvalet_fetch_evidence",
+                "description": "Read checked evidence through the claim-bound broker",
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "proof": {
+                      "type": "string",
+                      "enum": [
+                        "saved-proof-a",
+                        "saved-proof-b"
+                      ]
+                    },
+                    "options": {
+                      "type": "object",
+                      "properties": {
+                        "include_source": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "proof"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "native_events": [
+        {
+          "id": "chatcmpl_fixture",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "tool_calls": [
+                  {
+                    "id": "call_fixture_a",
+                    "type": "function",
+                    "function": {
+                      "name": "taskvalet_fetch_evidence",
+                      "arguments": "{\"proof\":\"saved-proof-a\",\"options\":{\"include_source\":false}}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 50,
+            "completion_tokens": 20,
+            "total_tokens": 70
+          }
+        }
+      ]
+    },
+    {
+      "name": "codex-responses-tool-handoff",
+      "dialect": "openai-responses/fixture-v1",
+      "requests": [
+        {
+          "model": "fixture-model-not-admitted",
+          "input": [
+            {
+              "role": "user",
+              "content": "Fetch saved-proof-a."
+            }
+          ],
+          "max_output_tokens": 128,
+          "stream": true,
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "taskvalet_fetch_evidence",
+              "description": "Read checked evidence through the claim-bound broker",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "enum": [
+                      "saved-proof-a",
+                      "saved-proof-b"
+                    ]
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "include_source": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "proof"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        },
+        {
+          "model": "fixture-model-not-admitted",
+          "input": [
+            {
+              "role": "user",
+              "content": "Fetch saved-proof-a."
+            },
+            {
+              "id": "rs_fixture",
+              "type": "reasoning",
+              "summary": []
+            },
+            {
+              "id": "fc_fixture",
+              "type": "function_call",
+              "call_id": "call_fixture_a",
+              "name": "taskvalet_fetch_evidence",
+              "arguments": "{\"proof\":\"saved-proof-a\",\"options\":{\"include_source\":false}}",
+              "status": "completed"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "call_fixture_a",
+              "output": "{\"checked\":true,\"receipt\":\"saved-receipt-a\"}"
+            }
+          ],
+          "max_output_tokens": 128,
+          "stream": true,
+          "store": false,
+          "tools": [
+            {
+              "type": "function",
+              "name": "taskvalet_fetch_evidence",
+              "description": "Read checked evidence through the claim-bound broker",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "enum": [
+                      "saved-proof-a",
+                      "saved-proof-b"
+                    ]
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "include_source": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "proof"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      ],
+      "native_events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "resp_fixture",
+            "status": "in_progress"
+          }
+        },
+        {
+          "type": "response.output_item.added",
+          "output_index": 1,
+          "item": {
+            "id": "fc_fixture",
+            "type": "function_call",
+            "call_id": "call_fixture_a",
+            "name": "taskvalet_fetch_evidence",
+            "arguments": "",
+            "status": "in_progress"
+          }
+        },
+        {
+          "type": "response.function_call_arguments.delta",
+          "item_id": "fc_fixture",
+          "output_index": 1,
+          "delta": "{\"proof\":\"saved-proof-a\",\"options\":{\"include_source\":false}}"
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "resp_fixture",
+            "status": "completed",
+            "output": [
+              {
+                "id": "rs_fixture",
+                "type": "reasoning",
+                "summary": []
+              },
+              {
+                "id": "fc_fixture",
+                "type": "function_call",
+                "call_id": "call_fixture_a",
+                "name": "taskvalet_fetch_evidence",
+                "arguments": "{\"proof\":\"saved-proof-a\",\"options\":{\"include_source\":false}}",
+                "status": "completed"
+              }
+            ],
+            "usage": {
+              "input_tokens": 50,
+              "input_tokens_details": {
+                "cached_tokens": 0
+              },
+              "output_tokens": 20,
+              "output_tokens_details": {
+                "reasoning_tokens": 5
+              },
+              "total_tokens": 70
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

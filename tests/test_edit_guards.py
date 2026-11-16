@@ -47,7 +47,7 @@ def _args(**overrides):
 
 @pytest.fixture
 def agent_dir(tmp_path):
-    """An agent on disk, not under version control."""
+    """Create an agent outside version control."""
     root = tmp_path / "demo_agent"
     for key, content in {
         "configs/demo.yaml": CONFIG,
@@ -81,9 +81,11 @@ class TestTheDirtyTreeGuard:
     """Version control is the only undo an in-place edit has."""
 
     def test_a_clean_repository_reports_nothing(self, repo):
+        """Check a clean repository reports nothing."""
         assert uncommitted_changes(repo) == []
 
     def test_an_uncommitted_change_is_reported(self, repo):
+        """Check an uncommitted change is reported."""
         (repo / "configs" / "demo.yaml").write_text(CONFIG + "# edited\n")
 
         assert uncommitted_changes(repo)
@@ -123,6 +125,7 @@ class TestTheAuthorisedWriteList:
 
     @pytest.fixture
     def stack(self, agent_dir):
+        """Provide a controlled agent stack for the test."""
         environment = SimpleNamespace(
             env_vars={
                 "user_input": {
@@ -153,8 +156,11 @@ class TestTheAuthorisedWriteList:
     def test_nothing_is_written_when_one_file_is_unauthorised(
         self, stack, agent_dir
     ):
-        """Refuse the edit, not just the offending file: a half-applied
-        edit is harder to reason about than none of it."""
+        """Check nothing is written when one file is unauthorised.
+
+        Refuse the edit, not just the offending file: a half-applied
+        edit is harder to reason about than none of it.
+        """
         env_vars = stack.agent.environment.env_vars
         env_vars["authorised_keys"] = ["templates/demo_system.yaml"]
         self._regenerate(stack, "configs/demo.yaml", CONFIG + "# extra\n")
@@ -169,6 +175,7 @@ class TestTheAuthorisedWriteList:
         ).read_text() == TEMPLATE
 
     def test_a_write_inside_the_list_goes_through(self, stack, agent_dir):
+        """Check a write inside the list goes through."""
         env_vars = stack.agent.environment.env_vars
         env_vars["authorised_keys"] = ["templates/demo_system.yaml"]
         self._regenerate(

@@ -40,7 +40,7 @@ REPORT = {
 
 @pytest.fixture
 def stack():
-    """A stack whose env_vars already hold a trace report."""
+    """Provide a stack containing a saved trace report."""
     environment = SimpleNamespace(env_vars={REPORT_KEY: dict(REPORT)})
     return SimpleNamespace(agent=SimpleNamespace(environment=environment))
 
@@ -61,9 +61,11 @@ class TestAcceptedCitations:
     """The shapes the report actually has."""
 
     def test_a_named_row_metric_is_accepted(self, stack):
+        """Check a named row metric is accepted."""
         assert not _propose(stack).is_error
 
     def test_a_nested_metric_is_accepted(self, stack):
+        """Check a nested metric is accepted."""
         response = _propose(
             stack, metric="model_turns.p90", observed_value="31"
         )
@@ -71,6 +73,7 @@ class TestAcceptedCitations:
         assert not response.is_error
 
     def test_a_list_metric_is_cited_by_naming_a_member(self, stack):
+        """Check a list metric is cited by naming a member."""
         response = _propose(
             stack,
             metric="dead_tools",
@@ -85,6 +88,7 @@ class TestAcceptedCitations:
         assert not _propose(stack, observed_value="0.400").is_error
 
     def test_an_accepted_proposal_is_recorded(self, stack):
+        """Check an accepted proposal is recorded."""
         _propose(stack)
 
         recorded = stack.agent.environment.env_vars[PROPOSALS_KEY]
@@ -103,6 +107,7 @@ class TestRejectedCitations:
         assert "known_metrics" in response.content
 
     def test_a_metric_for_a_tool_that_does_not_exist_is_rejected(self, stack):
+        """Check a metric for a tool that does not exist is rejected."""
         response = _propose(stack, metric="tools.imaginary_tool.error_rate")
 
         assert response.is_error
@@ -115,11 +120,13 @@ class TestRejectedCitations:
         assert response.content["actual_value"] == 0.4
 
     def test_a_rejected_proposal_is_not_recorded(self, stack):
+        """Check a rejected proposal is not recorded."""
         _propose(stack, observed_value="0.9")
 
         assert not stack.agent.environment.env_vars.get(PROPOSALS_KEY)
 
     def test_an_unknown_change_type_is_rejected(self, stack):
+        """Check an unknown change type is rejected."""
         response = _propose(stack, change_type="rewrite_everything")
 
         assert response.is_error
@@ -178,6 +185,7 @@ class TestCitingAListMetric:
     """
 
     def test_naming_a_row_by_its_value(self, stack):
+        """Check naming a row by its value."""
         response = _propose(
             stack, metric="loops_detected", observed_value="fetch_prices"
         )
@@ -195,6 +203,7 @@ class TestCitingAListMetric:
         assert not response.is_error
 
     def test_quoting_a_single_row(self, stack):
+        """Check quoting a single row."""
         response = _propose(
             stack,
             metric="loops_detected",

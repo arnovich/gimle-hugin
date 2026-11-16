@@ -57,6 +57,7 @@ def _write_run(storage, run_id, error_text=None):
 
 @pytest.fixture
 def storage_with_error(tmp_path):
+    """Provide a saved trace containing a controlled error."""
     root = tmp_path / "storage"
     _write_run(root, "run-1", "File not found: /tmp/expenses.csv")
     return root
@@ -80,8 +81,11 @@ class TestTheReportDeclaresItsOwnMasking:
         assert "<path>" in caveats
 
     def test_it_names_the_mistake_to_avoid(self, storage_with_error):
-        """A note saying "these are masked" is weaker than one saying
-        "so do not diagnose a formatting bug from them"."""
+        """Check it names the mistake to avoid.
+
+        A note saying "these are masked" is weaker than one saying
+        "so do not diagnose a formatting bug from them".
+        """
         caveats = " ".join(analyze_traces(str(storage_with_error))["caveats"])
 
         assert "formatting bug" in caveats

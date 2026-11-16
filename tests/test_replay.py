@@ -21,7 +21,7 @@ from gimle.hugin.analysis.replay import (
 )
 from gimle.hugin.analysis.traces import analyze_traces
 
-SECRET = "sk-live-zzTOPsecretKEYvaluezz"
+SECRET = "sk-live-zzTOPsecretKEYvaluezz"  # pragma: allowlist secret - synthetic redaction input
 
 
 def _write_run(storage, run_id, task_name, parameters, finish="success"):
@@ -89,6 +89,7 @@ class TestHarvesting:
     """What comes out, and in what shape."""
 
     def test_it_finds_the_inputs_runs_actually_used(self, storage):
+        """Check it finds the inputs runs actually used."""
         inputs = harvest_inputs(str(storage))
 
         tickers = {item["parameters"].get("ticker") for item in inputs}
@@ -150,6 +151,7 @@ class TestValuesNeverReachAModel:
     """
 
     def test_the_analysis_report_carries_no_parameter_values(self, storage):
+        """Check the analysis report carries no parameter values."""
         report = analyze_traces(str(storage))
 
         assert SECRET not in json.dumps(report)
@@ -191,6 +193,7 @@ class TestComparison:
         }
 
     def test_an_input_that_stopped_finishing_is_a_regression(self):
+        """Check an input that stopped finishing is a regression."""
         comparison = compare_replays(
             self._report((True, 5)), self._report((False, 9))
         )
@@ -198,6 +201,7 @@ class TestComparison:
         assert len(comparison["regressions"]) == 1
 
     def test_an_input_that_started_finishing_is_an_improvement(self):
+        """Check an input that started finishing is an improvement."""
         comparison = compare_replays(
             self._report((False, 9)), self._report((True, 5))
         )
@@ -205,6 +209,7 @@ class TestComparison:
         assert len(comparison["improvements"]) == 1
 
     def test_unchanged_outcomes_are_neither(self):
+        """Check unchanged outcomes are neither."""
         comparison = compare_replays(
             self._report((True, 5)), self._report((True, 8))
         )
@@ -284,6 +289,7 @@ class TestClassificationIsSharedWithTheEval:
     """One list, two consumers, so they cannot drift."""
 
     def test_the_eval_harness_uses_the_same_judgement(self):
+        """Check the eval harness uses the same judgement."""
         from gimle.hugin.analysis.provider_errors import is_provider_failure
         from tests.evals.harness import is_infrastructure_failure
 
@@ -293,6 +299,7 @@ class TestClassificationIsSharedWithTheEval:
         assert is_infrastructure_failure(outage)
 
     def test_a_real_agent_failure_is_neither(self):
+        """Check a real agent failure is neither."""
         from gimle.hugin.analysis.provider_errors import is_provider_failure
 
         assert not is_provider_failure(

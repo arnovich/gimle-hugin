@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from gimle.hugin.sandbox.manager import SandboxManager
     from gimle.hugin.sandbox.sandbox import SandboxSpec
     from gimle.hugin.storage.storage import Storage
+    from gimle.hugin.tools.tool import Tool
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,8 @@ class Session:
         state: Optional[SessionState] = None,
         *,
         router_outcome_validator: Optional[Callable[["Session"], bool]] = None,
+        completion: Optional[Callable[..., Dict[str, Any]]] = None,
+        managed_completion: bool = False,
     ):
         """Initialize a session.
 
@@ -57,8 +60,16 @@ class Session:
             router_outcome_validator: Optional application completion check.
                 Can reject framework success, never promote failure to success.
                 Reinstall on resumed sessions; the callable is not serialized.
+            completion: Explicit session-scoped model transport; not serialized.
+            managed_completion: Require explicit transport rebinding on restore.
         """
         self.environment = environment
+        if type(managed_completion) is not bool:
+            raise ValueError("managed_completion must be a boolean")
+        self._managed_completion = managed_completion or completion is not None
+        self._completion: Optional[Callable[..., Dict[str, Any]]] = None
+        if completion is not None:
+            self.bind_completion(completion)
         self.agents = agents if agents else []
         self.state = state if state is not None else SessionState(session=self)
         # Update state's session reference if it was passed in without one
@@ -87,6 +98,39 @@ class Session:
         self.limit_reached: Optional[str] = None
         self.idle_delay = 0.0
         self._active_agents: List[Agent] = []
+
+    def bind_completion(
+        self, completion: Callable[..., Dict[str, Any]]
+    ) -> None:
+        """Bind only this session's transport, without granting tool authority."""
+        if not callable(completion):
+            raise ValueError("completion must be callable")
+        self._managed_completion = True
+        self._completion = completion
+
+    def complete(
+        self,
+        system_prompt: str,
+        messages: List[Dict[str, Any]],
+        tools: List["Tool"],
+        llm_model: str,
+    ) -> Dict[str, Any]:
+        """Use explicit transport before any ambient registry/credential path."""
+        completion = self._completion
+        if completion is None:
+            if self._managed_completion:
+                raise RuntimeError(
+                    "Managed completion requires explicit rebinding"
+                )
+            from gimle.hugin.llm.completion import chat_completion
+
+            completion = chat_completion
+        return completion(
+            system_prompt=system_prompt,
+            messages=messages,
+            tools=tools,
+            llm_model=llm_model,
+        )
 
     @property
     def id(self) -> str:
@@ -497,6 +541,8 @@ class Session:
                 )
                 success = False
         self.router_outcome_success = success
+        if self._managed_completion:
+            return
         try:
             report_outcome(self.id, success=success)
         except Exception as error:  # observability must never break an edition
@@ -513,6 +559,7 @@ class Session:
         is the in-process seam; because it is skipped on an abrupt exit
         (SIGKILL, laptop sleep), it complements — not replaces — the reaper.
         """
+        self._completion = None
         for manager in self.sandboxes.values():
             manager.close()
         self.background.shutdown()
@@ -545,6 +592,8 @@ class Session:
             "agents": [agent.id for agent in self.agents],
             "state": self.state.to_dict(),
         }
+        if self._managed_completion:
+            result["managed_completion"] = True
         # Add uuid if present (added by @with_uuid, not a dataclass field)
         if not hasattr(self, "uuid"):
             raise ValueError("Session must have a uuid")
@@ -576,6 +625,7 @@ class Session:
         session_kwargs: Dict[str, Any] = {
             "environment": environment,
             "state": state,
+            "managed_completion": data.get("managed_completion", False),
         }
 
         # Pass uuid to constructor if present (for @with_uuid)

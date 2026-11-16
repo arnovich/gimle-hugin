@@ -42,6 +42,7 @@ def _storage_and_interaction(storage):
 
 @pytest.fixture
 def storage_and_interaction():
+    """Provide storage and an interaction for pruning checks."""
     return _storage_and_interaction(MemoryStorage())
 
 
@@ -73,6 +74,7 @@ class TestLearningPrunePlan:
     def test_only_retained_structural_targets_become_candidates(
         self, storage_and_interaction
     ):
+        """Check only retained structural targets become candidates."""
         storage, interaction = storage_and_interaction
         old = _save_learning(
             storage,
@@ -104,6 +106,7 @@ class TestLearningPrunePlan:
     def test_retention_begins_when_replacement_records_supersession(
         self, storage_and_interaction
     ):
+        """Check retention begins when replacement records supersession."""
         storage, interaction = storage_and_interaction
         old = _save_learning(
             storage,
@@ -124,6 +127,7 @@ class TestLearningPrunePlan:
     def test_cross_scope_and_cyclic_imports_never_authorize_deletion(
         self, storage_and_interaction
     ):
+        """Check cross scope and cyclic imports never authorize deletion."""
         storage, interaction = storage_and_interaction
         target = _save_learning(
             storage,
@@ -159,6 +163,7 @@ class TestLearningPrunePlan:
     def test_bad_or_impossible_timestamps_fail_closed(
         self, storage_and_interaction, caplog
     ):
+        """Check bad or impossible timestamps fail closed."""
         storage, interaction = storage_and_interaction
         target = _save_learning(
             storage,
@@ -185,6 +190,7 @@ class TestLearningPrunePlan:
         assert "invalid created_at" in caplog.text
 
     def test_invalid_policy_time_is_rejected(self, storage_and_interaction):
+        """Check invalid policy time is rejected."""
         storage, _ = storage_and_interaction
 
         with pytest.raises(ValueError, match="non-negative"):
@@ -201,6 +207,7 @@ class TestPruneLearningApply:
     """Mutation requires explicit apply and uses reference-safe deletion."""
 
     def test_default_dry_run_changes_nothing(self, storage_and_interaction):
+        """Check default dry run changes nothing."""
         storage, interaction = storage_and_interaction
         old = _save_learning(
             storage,
@@ -227,6 +234,7 @@ class TestPruneLearningApply:
     def test_apply_deletes_artifact_feedback_and_owner_reference(
         self, storage_and_interaction
     ):
+        """Check apply deletes artifact feedback and owner reference."""
         storage, interaction = storage_and_interaction
         old = _save_learning(
             storage,

@@ -106,7 +106,7 @@ class TestRedaction:
         [
             "sk-live-abcdefgh12345678",
             "ghp_abcdefghijklmnop",
-            "AKIAABCDEFGH12345678",
+            "AKIAABCDEFGH12345678",  # pragma: allowlist secret - synthetic redaction input
             "Bearer abcdefgh.ijklmnop",
             "xoxb-1234-5678-abcdefgh",
         ],
@@ -124,7 +124,7 @@ class TestRedaction:
         "assignment",
         [
             "password=correcthorsebattery",
-            'password="ordinary-looking-value"',
+            'password="ordinary-looking-value"',  # pragma: allowlist secret - synthetic redaction input
             "api_key: ordinary-looking-value",
             "Authorization: Bearer plain credential value",
         ],
@@ -418,7 +418,14 @@ class TestNothingLeaks:
         write_run(
             tmp_path,
             agent_id="a",
-            calls=[{"tool": "fetch", "args": {"password": "hunter2-secret"}}]
+            calls=[
+                {
+                    "tool": "fetch",
+                    "args": {
+                        "password": "hunter2-secret",  # pragma: allowlist secret - synthetic redaction input
+                    },
+                }
+            ]
             * LOOP_THRESHOLD,
         )
 

@@ -1,4 +1,4 @@
-"""Is the agent about to be edited recoverable if the edit goes wrong?
+"""Report whether an agent edit can be recovered with version control.
 
 An edit rewrites files in place. The only general-purpose undo for that is the
 user's own version control, so an edit into a directory with uncommitted
