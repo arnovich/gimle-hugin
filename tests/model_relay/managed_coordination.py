@@ -8,6 +8,7 @@ Taskvalet remains the sole ledger, receipt store and job inventory.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import signal
@@ -49,9 +50,13 @@ class BrokerProvider:
 
     def invoke_result(self, name: str, arguments: dict) -> dict:
         """Use a host-issued request ID and the broker's durable native receipt."""
+        return self.invoke_with_id(str(uuid4()), name, arguments)
+
+    def invoke_with_id(self, identity: str, name: str, arguments: dict) -> dict:
+        """Preserve one native runtime invocation through the broker receipt."""
         try:
             return self.owner.dispatch(
-                self.role, str(uuid4()), {"name": name, "arguments": arguments}
+                self.role, identity, {"name": name, "arguments": arguments}
             )
         except RunRefused:
             return {"is_error": True, "content": {"error": "managed_refused"}}
@@ -154,6 +159,21 @@ class ManagedCoordination:
         return self.broker.dispatch(
             role, self.budget.tokens[role], "invoke", request_id, body
         )
+
+    def tool_message(self, envelope: dict) -> object:
+        """Trace authenticated private tool traffic without replacing native receipts."""
+        role = envelope["member"]
+        token = self.budget.tokens.get(role)
+        if not token or not hmac.compare_digest(token, envelope["token"]):
+            raise RunRefused("Fixture broker capability refused")
+        if envelope["action"] == "invoke":
+            body = envelope["body"]
+            if set(body) != {"name", "arguments"}:
+                raise RunRefused("Fixture tool envelope refused")
+            return self.trial.members[role].invoke_with_id(
+                envelope["request_id"], body["name"], body["arguments"]
+            )
+        return self.broker.dispatch(**envelope)
 
     def _intent(self, label: str) -> str:
         """Persist ownership before an external resource can start."""

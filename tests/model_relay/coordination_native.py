@@ -7,12 +7,14 @@ MCP-to-host bridge. Only the fixture host holds Taskvalet credentials/journals.
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import hmac
 import json
 import threading
 import time
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler
 from importlib.resources import files
@@ -99,15 +101,33 @@ class CoordinationProvider(FakeProvider):
                     for p in feedback[0]["content"]
                     if p.get("type") == "text"
                 }
-                required = {
-                    f"{key}: {value}"
-                    for key, value in {
-                        **previous["content"],
-                        "is_error": previous["is_error"],
-                    }.items()
-                }
-                if not required <= texts:
-                    raise ValueError("native_feedback_changed")
+                # Private IPC canonicalizes JSON object order. Hugin renders
+                # nested values as Python text; compare those literal values,
+                # preserving every field instead of depending on dict order.
+                for key, value in {
+                    **previous["content"],
+                    "is_error": previous["is_error"],
+                }.items():
+                    if f"{key}: {value}" in texts:
+                        continue
+                    candidates = [
+                        text[len(key) + 2 :]
+                        for text in texts
+                        if text.startswith(key + ": ")
+                    ]
+                    if (
+                        not isinstance(value, (dict, list))
+                        or len(candidates) != 1
+                    ):
+                        raise ValueError("native_feedback_changed")
+                    try:
+                        actual = ast.literal_eval(candidates[0])
+                    except (ValueError, SyntaxError):
+                        raise ValueError("native_feedback_changed") from None
+                    if json.dumps(actual, sort_keys=True) != json.dumps(
+                        value, sort_keys=True
+                    ):
+                        raise ValueError("native_feedback_changed")
             else:
                 feedback = [
                     m
@@ -355,14 +375,18 @@ def write_mcp_helper(directory: Path, service: dict) -> tuple[Path, Path]:
         directory / "mcp-journal.jsonl",
     )
     helper.write_text(
-        """import json,sys,urllib.request
+        """import json,os,re,sys,urllib.request,uuid
 from pathlib import Path
 from urllib.parse import urlparse
 service=json.loads(Path(sys.argv[2]).read_text())
 parsed=urlparse(service['url'])
-if parsed.scheme!='http' or parsed.hostname!='127.0.0.1' or parsed.path!='/invoke':
+if parsed.scheme!='http' or parsed.hostname!='127.0.0.1' or not parsed.port or parsed.username or parsed.password or parsed.query or parsed.fragment or (parsed.path!='/invoke' and not re.fullmatch(r'/members/[a-z][a-z0-9_-]{0,63}/tools/invoke',parsed.path)):
     raise RuntimeError('fixture_origin')
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
 allowed={d['name']:d for d in service['definitions']}
+pending=Path(sys.argv[1]+'.pending.json')
+if pending.exists():raise RuntimeError('fixture_tool_reconciliation_required')
 count=0
 for line in sys.stdin:
     request=json.loads(line)
@@ -378,18 +402,24 @@ for line in sys.stdin:
         if count>16 or name not in allowed:raise RuntimeError('fixture_tool_bound')
         args=request['params']['arguments']
         data=json.dumps({'name':name,'arguments':args}).encode()
-        req=urllib.request.Request(service['url'],data=data,headers={'Authorization':'Bearer '+service['token'],'Content-Type':'application/json'})
-        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        identity=str(uuid.uuid4())
+        with os.fdopen(os.open(pending,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as intent:
+            json.dump({'request_id':identity,'mcp_id':request['id'],'name':name,'arguments':args},intent)
+            intent.flush();os.fsync(intent.fileno())
+        req=urllib.request.Request(service['url'],data=data,headers={'Authorization':'Bearer '+service['token'],'Content-Type':'application/json','Idempotency-Key':identity})
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
         with opener.open(req,timeout=5) as response:
             raw=response.read(1000001)
         if len(raw)>1000000:raise RuntimeError('fixture_output_bound')
         value=json.loads(raw)
         with open(sys.argv[1],'a') as log:
-            log.write(json.dumps({'name':name,'arguments':args,'is_error':value['is_error']})+'\\n')
+            log.write(json.dumps({'request_id':identity,'name':name,'arguments':args,'is_error':value['is_error']})+'\\n')
+            log.flush();os.fsync(log.fileno())
         result={'content':[{'type':'text','text':json.dumps(value['content'])}],'isError':value['is_error']}
     elif method=='ping':result={}
     else:raise RuntimeError('fixture_method')
     print(json.dumps({'jsonrpc':'2.0','id':request['id'],'result':result}),flush=True)
+    if method=='tools/call':pending.unlink()
 """
     )
     return helper, journal
@@ -401,6 +431,8 @@ def run_hugin(
     endpoint: SimpleNamespace,
     token: str,
     workspace: Path,
+    *,
+    tools: Any = None,
 ) -> dict:
     """Execute real Session/SDK/tool interactions with an explicit fake transport."""
     import openai
@@ -459,7 +491,9 @@ def run_hugin(
                         prompt="Follow scoped Taskvalet tools.",
                     ),
                 )
-                with bind_hugin_member(agent, trial.members[role]) as aliases:
+                with bind_hugin_member(
+                    agent, tools if tools is not None else trial.members[role]
+                ) as aliases:
                     agent.config.tools = aliases
                     # The final model-issued tool requests Review. Stop before
                     # another provider request, while allowing its ToolCall to run.
@@ -564,6 +598,35 @@ def run_native_trial(
             else factory()
         )
 
+    @contextmanager
+    def local_frontend(relay, role, dialect):
+        """Give managed native members only model/tool HTTP capabilities."""
+        if management is None:
+            with own(
+                role + "-frontend",
+                lambda: member_frontend(relay, role, dialect=dialect),
+            ) as frontend:
+                yield frontend, None
+            return
+        from taskvalet.swarm_host.ipc import Endpoint
+        from taskvalet.swarm_host.native_tools import BrokerChannel, HTTPTools
+
+        path = relay.path.with_name("tools.sock")
+        with own(
+            role + "-tool-broker",
+            lambda: Endpoint(path, management.tool_message),
+        ):
+            channel = BrokerChannel(path, role, budget.tokens[role])
+            with own(
+                role + "-frontend",
+                lambda: member_frontend(
+                    relay, role, dialect=dialect, tools=channel
+                ),
+            ) as frontend:
+                yield frontend, HTTPTools(
+                    frontend.tools_url, frontend.tool_token
+                )
+
     for role, (runtime, _) in trial.roles.items():
         with own(
             role + "-provider", lambda: CoordinationProvider(trial, role)
@@ -571,10 +634,10 @@ def run_native_trial(
             core = MeteredGateway(budget, upstream, claim_check=claim_check)
             with own(role + "-relay", lambda: UnixRelay(core)) as relay:
                 dialect = "hugin" if runtime == "hugin" else "codex"
-                with own(
-                    role + "-frontend",
-                    lambda: member_frontend(relay, role, dialect=dialect),
-                ) as frontend:
+                with local_frontend(relay, role, dialect) as (
+                    frontend,
+                    http_tools,
+                ):
                     directory = workspace / role
                     if runtime == "hugin":
                         result = run_hugin(
@@ -583,18 +646,28 @@ def run_native_trial(
                             frontend.endpoint(),
                             frontend.token,
                             directory,
+                            tools=http_tools,
                         )
                     else:
                         directory.mkdir(mode=0o700)
                         # Broker discovery acquires the native control lease.
                         # Resolve it before managed resource startup takes it.
-                        definitions = trial.members[role].definitions()
-                        with own(
-                            role + "-tools",
-                            lambda: ToolService(
-                                trial.members[role], definitions=definitions
-                            ),
-                        ) as tools:
+                        if http_tools is not None:
+                            service = {
+                                "url": frontend.tools_url + "/invoke",
+                                "token": frontend.tool_token,
+                                "definitions": http_tools.definitions(),
+                            }
+                            tool_context = nullcontext(service)
+                        else:
+                            definitions = trial.members[role].definitions()
+                            tool_context = own(
+                                role + "-tools",
+                                lambda: ToolService(
+                                    trial.members[role], definitions=definitions
+                                ),
+                            )
+                        with tool_context as tools:
                             launch = (
                                 {"launcher": management.launch}
                                 if management is not None
@@ -605,7 +678,11 @@ def run_native_trial(
                                 frontend.endpoint(),
                                 model="synthetic-only",
                                 token=frontend.token,
-                                tool_service=tools.descriptor(),
+                                tool_service=(
+                                    tools
+                                    if isinstance(tools, dict)
+                                    else tools.descriptor()
+                                ),
                                 denied_paths=(trial.root,),
                                 **launch,
                             )
