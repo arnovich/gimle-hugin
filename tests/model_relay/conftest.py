@@ -367,3 +367,23 @@ def review_stop_events():
         {"type": "error", "message": message},
         {"type": "turn.failed", "error": {"message": message}},
     ]
+
+
+@pytest.fixture
+def candidate_inputs(tmp_path):
+    """Use explicit local wheel paths when available, otherwise clearly inert test bytes."""
+    import os
+
+    inputs = {}
+    for role, variable in (
+        ("hugin_wheel", "TASK004_HUGIN_WHEEL"),
+        ("taskvalet_wheel", "TASK004_TASKVALET_WHEEL"),
+    ):
+        configured = os.environ.get(variable)
+        if configured:
+            inputs[role] = Path(configured)
+        else:
+            path = tmp_path / (role + ".fixture")
+            path.write_bytes(b"Inert package fixture; not a runtime wheel.\n")
+            inputs[role] = path
+    return inputs

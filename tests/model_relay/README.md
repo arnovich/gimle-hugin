@@ -229,3 +229,19 @@ failed teardown remain incomplete; no process adoption or automatic restart is
 implemented. Linux isolation, independent guardian recovery and live worker-exit
 receipts remain outside this qualification. See the managed-control section of
 the native coordination design for the exact boundary.
+
+## Mixed Linux qualification preparation
+
+`test_qualification_package.py` connects the existing fixture `RunSpec` to the
+new Taskvalet-owned mixed-host candidate contract. It needs the candidate
+companion wheel; an older companion skips this module. Tests check preservation
+of original bindings, limits and prepared ledger clocks, explicit missing Linux
+artifacts, and refusal to overwrite a previously prepared package. Passing
+preparation never grants launch authority or qualifies Linux behavior.
+
+Optional `TASK004_HUGIN_WHEEL` and `TASK004_TASKVALET_WHEEL` paths use actual local
+wheels for this fixture; absent paths use clearly inert unit-test bytes. No wheel
+is installed or executed by the compiler. See
+[the mixed-host preparation plan](../../docs/design/004-mixed-host-preparation.md)
+for the native HTTP/AF_UNIX policy gap, proposed topology and twelve pending
+real-host cases.
