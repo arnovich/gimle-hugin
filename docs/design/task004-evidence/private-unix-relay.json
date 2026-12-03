@@ -1,0 +1,215 @@
+{
+  "date": "2026-11-16",
+  "scope": "Offline trusted-host private Unix transport with actual native Hugin and pinned Codex against local deterministic fake",
+  "platform": "macOS; Linux peer branch implemented but not executed",
+  "protocol": "task004.private-native-unix/v1",
+  "tests": {
+    "relay_suite_passed": 143,
+    "additional_codec": 11,
+    "additional_unix_relay": 15,
+    "additional_native": 4
+  },
+  "actual_model_spend_usd": 0,
+  "simulated_costs_micro_usd": {
+    "reservation": 10,
+    "confirmed_charge": 5
+  },
+  "native_cases": [
+    {
+      "case": "test_native_hugin_and_codex_sh0",
+      "hugin_exit": 0,
+      "codex_exit": 0,
+      "codex_mcp_calls": [
+        {
+          "arguments": {
+            "proof_ref": "fixture-missing",
+            "options": {
+              "include_source": false
+            }
+          },
+          "is_error": true
+        },
+        {
+          "arguments": {
+            "proof_ref": "fixture-a",
+            "options": {
+              "include_source": false
+            }
+          },
+          "is_error": false
+        }
+      ],
+      "ledger": {
+        "format": "taskvalet.swarm-run-status/v1",
+        "run_id": "task004-offline-native",
+        "spec_sha256": "3702d6efdec56ff62dd8f1ea0762f4574d787cadf0da83da5939022b74ddd07a",
+        "boot": "task004-test-boot",
+        "state": "rehearsing",
+        "reason": null,
+        "calls": 6,
+        "exposure_micro_usd": 30,
+        "unsettled_calls": 0,
+        "work_monotonic_deadline": 92578.299468875,
+        "work_wall_deadline": 1794840737.055695,
+        "cleanup_monotonic_deadline": 92608.299468875,
+        "cleanup_wall_deadline": 1794840767.055695,
+        "live_admission": "unsupported"
+      },
+      "pre_dispatch_exposures_micro_usd": [
+        10,
+        15,
+        20,
+        25,
+        30,
+        35
+      ]
+    },
+    {
+      "case": "test_native_hugin_and_codex_sh1",
+      "hugin_exit": 0,
+      "codex_exit": 1,
+      "codex_mcp_calls": [],
+      "ledger": {
+        "format": "taskvalet.swarm-run-status/v1",
+        "run_id": "task004-offline-native",
+        "spec_sha256": "44e33ece002b7777347f58dfa3506be27f402e7d084982a819256302087ff590",
+        "boot": "task004-test-boot",
+        "state": "fenced",
+        "reason": "Shared budget cannot cover another reservation",
+        "calls": 3,
+        "exposure_micro_usd": 15,
+        "unsettled_calls": 0,
+        "work_monotonic_deadline": 92583.097178,
+        "work_wall_deadline": 1794840741.853405,
+        "cleanup_monotonic_deadline": 92613.097178,
+        "cleanup_wall_deadline": 1794840771.853405,
+        "live_admission": "unsupported"
+      },
+      "pre_dispatch_exposures_micro_usd": [
+        10,
+        15,
+        20
+      ]
+    },
+    {
+      "case": "test_native_hugin_and_codex_sh2",
+      "hugin_exit": 0,
+      "codex_exit": 0,
+      "codex_mcp_calls": [
+        {
+          "arguments": {
+            "proof_ref": "fixture-missing",
+            "options": {
+              "include_source": false
+            }
+          },
+          "is_error": true
+        },
+        {
+          "arguments": {
+            "proof_ref": "fixture-a",
+            "options": {
+              "include_source": false
+            }
+          },
+          "is_error": false
+        }
+      ],
+      "ledger": {
+        "format": "taskvalet.swarm-run-status/v1",
+        "run_id": "task004-offline-native",
+        "spec_sha256": "3702d6efdec56ff62dd8f1ea0762f4574d787cadf0da83da5939022b74ddd07a",
+        "boot": "task004-test-boot",
+        "state": "rehearsing",
+        "reason": null,
+        "calls": 6,
+        "exposure_micro_usd": 30,
+        "unsettled_calls": 0,
+        "work_monotonic_deadline": 92587.282537541,
+        "work_wall_deadline": 1794840746.038767,
+        "cleanup_monotonic_deadline": 92617.282537541,
+        "cleanup_wall_deadline": 1794840776.038767,
+        "live_admission": "unsupported"
+      },
+      "pre_dispatch_exposures_micro_usd": [
+        10,
+        15,
+        20,
+        25,
+        30,
+        35
+      ]
+    },
+    {
+      "case": "test_native_hugin_and_codex_sh3",
+      "hugin_exit": 0,
+      "codex_exit": 1,
+      "codex_mcp_calls": [],
+      "ledger": {
+        "format": "taskvalet.swarm-run-status/v1",
+        "run_id": "task004-offline-native",
+        "spec_sha256": "44e33ece002b7777347f58dfa3506be27f402e7d084982a819256302087ff590",
+        "boot": "task004-test-boot",
+        "state": "fenced",
+        "reason": "Shared budget cannot cover another reservation",
+        "calls": 3,
+        "exposure_micro_usd": 15,
+        "unsettled_calls": 0,
+        "work_monotonic_deadline": 92594.588449041,
+        "work_wall_deadline": 1794840753.3446798,
+        "cleanup_monotonic_deadline": 92624.588449041,
+        "cleanup_wall_deadline": 1794840783.3446798,
+        "live_admission": "unsupported"
+      },
+      "pre_dispatch_exposures_micro_usd": [
+        10,
+        15,
+        20
+      ]
+    }
+  ],
+  "unix_native_checks": [
+    "host core HTTP listener absent",
+    "six Unix delivery acknowledgements on cap-40 success",
+    "exact member HTTP frontend outbound-only policy per native child",
+    "missing usage and truncated stream retain reservation and fence",
+    "no partial MCP tool action on truncated SSE"
+  ],
+  "package_sha256": "6c5c522ea15be361a8de2d7dd522c825ae95b2bb54880c93fa972f0cb5c8c7c3",
+  "codex_expected_sha256": "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea",
+  "codex_observed_sha256": "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea",
+  "source_sha256": {
+    "src/gimle/hugin/integrations/unix_transport.py": "0e680e41da9a5a9b74b3aa8144efe3cab924aa0a1ea34de33a60234700b3c215",
+    "tests/model_relay/unix_relay.py": "a21845c635910c68a1dbb116c688c3d17ac27962e628ef266c19a77cd4dc93b8",
+    "tests/model_relay/test_unix_transport.py": "2a526e9c28ecdff45d340bc7c45d2d961f3465af27951b7ace130aa889c8a414",
+    "tests/model_relay/test_unix_relay.py": "f8ba2a8d8337bb56641b2e192b46f8e1aa92fcec03da50df3b8109b8129577cc",
+    "tests/model_relay/test_shared_native.py": "358dd16603eaa8d544aabdea77008d11340082ed2f9a7741d370238de9ac3925",
+    "tests/model_relay/conftest.py": "1c39e3784f905c377281cb973bf3fb69cb02d8988905b0365bd5b1ef77415e31",
+    "tests/model_relay/metered_gateway.py": "f8688e97b98ee52028b638f16aa05a114d1778b4f57bbcbe7246df580bd61388"
+  },
+  "private_checkpoint_count": 48,
+  "review": {
+    "roles": [
+      "correctness",
+      "security",
+      "scope/maintainability"
+    ],
+    "resolved_findings": [
+      "incomplete-header cleanup hang",
+      "nonportable temporary root",
+      "clarify trusted same-UID and observed replacement scope"
+    ],
+    "remaining_significant_findings": []
+  },
+  "checks": {
+    "cached_black_isort_flake8": "passed",
+    "git_diff_check": "passed",
+    "locked_pre_commit": "blocked before execution: uncached pyarrow==22.0.0",
+    "locked_full_pytest": "blocked before execution: uncached pyarrow==22.0.0",
+    "strengthened_codec_reason_assertions": "11 passed after full suite; depth case requires nesting refusal"
+  },
+  "deployment": false,
+  "live_experiment": false,
+  "taskvalet_publication": false,
+  "committed": false
+}

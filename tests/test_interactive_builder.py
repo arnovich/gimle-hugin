@@ -30,6 +30,7 @@ class TestTheInteractiveConfig:
     """It must actually be able to ask."""
 
     def test_it_can_ask(self):
+        """Check it can ask."""
         assert ASK_USER in _config("agent_builder_interactive")["tools"]
 
     def test_it_is_marked_interactive(self):
@@ -56,14 +57,19 @@ class TestTheDefaultIsUnchanged:
     """Scripted runs, CI and the golden-set eval must be unaffected."""
 
     def test_the_default_config_cannot_ask(self):
+        """Check the default config cannot ask."""
         assert ASK_USER not in _config("agent_builder")["tools"]
 
     def test_the_default_config_is_not_interactive(self):
+        """Check the default config is not interactive."""
         assert _config("agent_builder")["interactive"] is False
 
 
 class TestEditModeCanAskToo:
-    """ "What exactly do you want changed?" is the better question."""
+    """Prefer a clarifying question before editing.
+
+    "What exactly do you want changed?" is the better question.
+    """
 
     def test_the_edit_task_lists_ask_user(self):
         """Task tools replace config tools, so it has to be named here."""
@@ -100,6 +106,7 @@ class TestTheFlags:
         assert args.interactive is False
 
     def test_the_flag_turns_it_on(self):
+        """Check the flag turns it on."""
         from gimle.hugin.cli.create_agent import build_parser
 
         args = build_parser().parse_args(["--name", "a", "--interactive"])
@@ -118,6 +125,7 @@ class TestAWrittenAgentSurvivesTheStepCap:
     """
 
     def test_a_normal_build_is_ok(self):
+        """Check a normal build is ok."""
         from gimle.hugin.cli.create_agent import step_cap_outcome
 
         assert step_cap_outcome(120, 200, True) == "ok"

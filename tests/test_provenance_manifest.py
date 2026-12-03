@@ -1,4 +1,4 @@
-"""Which lines did a machine write?
+"""Track which agent files were written by Hugin.
 
 Once `hugin improve --apply` can edit an agent, that stops being answerable
 from the directory alone -- and six months later it is the question someone
@@ -43,6 +43,7 @@ TEMPLATE = "name: demo_system\ntemplate: You are a demo agent.\n"
 
 @pytest.fixture
 def stack():
+    """Provide a controlled agent stack for the test."""
     environment = SimpleNamespace(
         env_vars={
             "generated_files": {
@@ -64,11 +65,13 @@ class TestWritingRecordsAuthorship:
     """A build leaves a record of what it wrote."""
 
     def test_a_build_writes_a_manifest(self, stack, tmp_path):
+        """Check a build writes a manifest."""
         write_agent_files(stack, str(tmp_path / "agent"))
 
         assert (tmp_path / "agent" / MANIFEST_NAME).is_file()
 
     def test_it_records_every_generated_file(self, stack, tmp_path):
+        """Check it records every generated file."""
         destination = tmp_path / "agent"
 
         write_agent_files(stack, str(destination))
@@ -78,7 +81,10 @@ class TestWritingRecordsAuthorship:
         assert "tasks/main.yaml" in recorded
 
     def test_it_records_which_command_wrote_them(self, stack, tmp_path):
-        """ "Hugin wrote this" is less useful than which run did."""
+        """Check it records which command wrote them.
+
+        "Hugin wrote this" is less useful than which run did.
+        """
         stack.agent.environment.env_vars["provenance_command"] = (
             "hugin improve --apply"
         )
@@ -107,11 +113,13 @@ class TestDetectingHandEdits:
     """The question the manifest exists to answer."""
 
     def test_an_untouched_file_is_not_flagged(self, tmp_path):
+        """Check an untouched file is not flagged."""
         update_manifest(tmp_path, {"tools/a.py": "x = 1\n"}, "hugin create")
 
         assert hand_modified(tmp_path, {"tools/a.py": "x = 1\n"}) == []
 
     def test_an_edited_file_is_flagged(self, tmp_path):
+        """Check an edited file is flagged."""
         update_manifest(tmp_path, {"tools/a.py": "x = 1\n"}, "hugin create")
 
         assert hand_modified(
@@ -141,11 +149,13 @@ class TestItNeverBlocksAnEdit:
     """Provenance is bookkeeping; losing it must not stop work."""
 
     def test_a_corrupt_manifest_reads_as_absent(self, tmp_path):
+        """Check a corrupt manifest reads as absent."""
         (tmp_path / MANIFEST_NAME).write_text("{ not json")
 
         assert read_manifest(tmp_path) == {}
 
     def test_a_manifest_from_a_newer_hugin_reads_as_absent(self, tmp_path):
+        """Check a manifest from a newer hugin reads as absent."""
         (tmp_path / MANIFEST_NAME).write_text(
             json.dumps({"version": 999, "files": {}})
         )
@@ -173,6 +183,7 @@ class TestTheRoundTrip:
     def test_a_hand_edit_after_a_build_is_reported_on_reload(
         self, stack, tmp_path
     ):
+        """Check a hand edit after a build is reported on reload."""
         destination = tmp_path / "agent"
         write_agent_files(stack, str(destination))
         (destination / "tasks" / "main.yaml").write_text(

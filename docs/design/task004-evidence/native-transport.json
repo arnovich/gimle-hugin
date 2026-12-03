@@ -1,0 +1,119 @@
+{
+  "date": "2026-11-16",
+  "scope": "Offline native runtime transport fixtures only; no deployment/campaign/real provider spend",
+  "hugin": {
+    "model_requests": 3,
+    "tool_calls": [
+      "fixture-missing",
+      "fixture-a"
+    ],
+    "final_result": "FIXTURE_TRANSPORT_COMPLETE",
+    "ambient_loaders_refused": true,
+    "request_sha256": [
+      "028740bc2ad93576018bc916a238a558047450712a467019383bf89fbe081cda",
+      "25226794b2fdefa01be3d543f95605c87bb5c4aa2047b131e57eafbfbaadf094",
+      "d87f9bad8baf2362380994a9c6c30a8849643ad3bc7bb2de10852795f3ac47cd"
+    ]
+  },
+  "codex": {
+    "version": "0.166.0-alpha.5.1",
+    "sha256": "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea",
+    "model_requests": 3,
+    "mcp_calls": [
+      {
+        "arguments": {
+          "proof_ref": "fixture-missing",
+          "options": {
+            "include_source": false
+          }
+        },
+        "is_error": true
+      },
+      {
+        "arguments": {
+          "proof_ref": "fixture-a",
+          "options": {
+            "include_source": false
+          }
+        },
+        "is_error": false
+      }
+    ],
+    "exit": 0,
+    "namespaced_mcp": true,
+    "strict_final_result_and_turn": true,
+    "fixture_model_metadata_warning": true,
+    "child_policy": "(version 1) (allow default) (deny network*) (deny file-write*)  (deny process-exec) (allow process-exec (literal \"/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex\")) (deny mach-lookup (global-name \"com.apple.securityd\")) (deny file-read* file-test-existence (with errno ENOENT) (subpath \"/Users\") (subpath \"/System/Volumes/Data/Users\") (subpath \"/Library/Keychains\") (subpath \"/private/var/root\")) (allow process-exec (literal \"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python\")) (allow network-outbound (remote ip \"localhost:57068\")) (allow file-write* (subpath \"/private/tmp/task004-native-codex-test/test_native_codex_model_tool_e0\"))",
+    "arguments": [
+      "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+      "--no-daemon",
+      "--strict-config",
+      "-c",
+      "model=\"fixture-model-not-admitted\"",
+      "-c",
+      "model_provider=\"taskvalet\"",
+      "-c",
+      "model_providers.taskvalet={name=\"Offline fixture\",base_url=\"http://127.0.0.1:57068/v1\",wire_api=\"responses\",env_key=\"TASKVALET_GATEWAY_TOKEN\",requires_openai_auth=false,request_max_retries=0,stream_max_retries=0,supports_websockets=false}",
+      "-c",
+      "web_search=\"disabled\"",
+      "-c",
+      "approval_policy=\"never\"",
+      "-c",
+      "sandbox_mode=\"read-only\"",
+      "-c",
+      "analytics.enabled=false",
+      "-c",
+      "features.code_mode_host=false",
+      "-c",
+      "log_dir=\"/private/tmp/task004-native-codex-test/test_native_codex_model_tool_e0/logs\"",
+      "-c",
+      "sqlite_home=\"/private/tmp/task004-native-codex-test/test_native_codex_model_tool_e0/sqlite\"",
+      "-c",
+      "mcp_servers.fixture={command=\"/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python\",args=[\"/private/tmp/task004-native-codex-test/test_native_codex_model_tool_e0/fixture_mcp.py\",\"/private/tmp/task004-native-codex-test/test_native_codex_model_tool_e0/mcp-journal.jsonl\"],startup_timeout_sec=10,tool_timeout_sec=5,enabled_tools=[\"fixture_evidence\"],default_tools_approval_mode=\"auto\"}",
+      "exec",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      "--json",
+      "--color",
+      "never",
+      "Use the fixture_evidence MCP tool. Recover from the first fixture error, fetch fixture-a, then report FIXTURE_TRANSPORT_COMPLETE. Do not use shell or any other tool."
+    ],
+    "raw_result": "Retained privately in existing local Task004 planning directory"
+  },
+  "tests": {
+    "fixtures": 70,
+    "split": "69 localhost-confined Hugin/pure cases + 1 separate exact-port-confined native CLI case",
+    "existing_regressions": 82,
+    "new_verdict_regressions": 11,
+    "native_opt_in": "TASK004_NATIVE_TRANSPORT=1"
+  },
+  "review": "Three roles; structured-feedback/final-output assertions and native opt-in/docs findings corrected with red/green regressions and independently verified",
+  "limits": [
+    "Cached editable Hugin/SDK environment, not full locked production package",
+    "Tool helper executable allowlist does not enforce arguments",
+    "No live Taskvalet tool authority, price contract, durable relay/admission or Linux profile qualified",
+    "Codex fixture uses documented child-only CODEX_HOME for isolated state; host variables are not modified"
+  ],
+  "source_head": "cef8b1a6b8ca38ca6d7721daa4a695f4c392cd47",
+  "reviewed_source_sha256": {
+    "src/gimle/hugin/agent/session.py": "0372fdaa6c3bb01c9b54616b1ce8f1c12d5f41b2d674b0478e0d21897f5900d1",
+    "src/gimle/hugin/interaction/ask_oracle.py": "e44f539c8b51d5dd6d98e51584002d9e2a7524d0f17506593e915d5825a0baa7",
+    "src/gimle/hugin/llm/models/openai.py": "e662c9ff8b7e6f1d7bd624ff3b46ce8174b3c1163792b1e74f2b5b061441026d",
+    "tests/model_relay/__init__.py": "79a09185f4e4c5ecc9a5aeb81c693a1389ed2511a216d2ddc07ff908699da375",
+    "tests/model_relay/check_cli_configuration.py": "38ebde692ee5df9c48cb32f6e21099acf403a056fa57f56264873bd37229849b",
+    "tests/model_relay/codex_fixture.py": "a81eaa734ea99c7d49c810efca56f96b05c70a1737e4dceb2d4f4227fdafe968",
+    "tests/model_relay/conftest.py": "afb1fefd5e0e2fb5bf0876ae44be01570410970cc668b0fda1c020024a64cfbd",
+    "tests/model_relay/fake_provider.py": "86a934ca283580d6e1c23a53531ff950201c4adf3b8b769178b0e2cd026762a1",
+    "tests/model_relay/reference_contract.py": "d38104696e545cfed726a6632c29403420ea39c1ab5cfa6bacaad435fa8e61a8",
+    "tests/model_relay/test_cli_configuration.py": "ccb328648150730a4eee43945970a6b7d6ea33ad8dfb1ca174abb9b0ee29fdf6",
+    "tests/model_relay/test_codex_transport.py": "119d0dd583a002aedc968a3cd1d923aad6dd3d6d16ca40041b9273844329be32",
+    "tests/model_relay/test_contract.py": "00294c377670d67396fe01277260bb2616ad54dcaace1bfd6b83dc52343ceba2",
+    "tests/model_relay/test_hugin_transport.py": "9542fe5a4b4598b76b783b159e99ffa158b76504f67d2c4ed9fbba84a7544fe6",
+    "tests/model_relay/test_native_verdicts.py": "10afa83b85ee8b2611e46d319b5a00b7ac8240fa1a4b7b4b2579795929fa539f"
+  },
+  "full_checks": "Cannot resolve pinned pandas==2.3.3/pyarrow==22.0.0 offline; no full-suite pass/commit",
+  "format_lint": "Changed files pass cached black/isort/flake8; project-pinned hook versions remain unverified",
+  "cleanup": "Fake listeners exited and native child group reaped; owned canonical fixture directories removed after private evidence preservation"
+}

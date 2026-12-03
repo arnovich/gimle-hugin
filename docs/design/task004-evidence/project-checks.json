@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-16",
+  "scope": "Qualification for committing the reviewed offline Task004 slice; not full Task004 acceptance",
+  "dependency_setup": "uv sync --frozen --extra test --extra swarm; local Taskvalet test companion; project lock unchanged",
+  "versions": {
+    "gimle-hugin": "0.2.1.dev240",
+    "taskvalet": "0.14.0",
+    "openai": "2.14.0",
+    "anthropic": "0.72.0",
+    "pandas": "2.3.3",
+    "pyarrow": "22.0.0",
+    "pytest": "8.4.2",
+    "pytest-mock": "3.15.1",
+    "pre-commit": "4.5.1",
+    "lark": "1.3.1"
+  },
+  "full_project": {
+    "tests": 2055,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 63,
+    "passed": 1992,
+    "command": "uv run --offline pytest -x -q",
+    "environment": "Internet denied by macOS Seatbelt; local loopback/temporary Unix sockets only; canonical TMPDIR; disposable unprivileged ps on PATH",
+    "skip_reasons": {
+      "needs a real model; the harness measures a model": 1,
+      "Explicit TASK004_NATIVE_TRANSPORT=1 and pinned macOS CLI required": 1,
+      "Explicit native fixture opt-in required": 1,
+      "Explicit native macOS fixture opt-in required": 8,
+      "requires a reachable docker daemon": 11,
+      "set HUGIN_SSH_TEST_HOST=user@box to run": 14,
+      "Not enough branches created for isolation test": 2,
+      "Model qwen3:8b is not installed": 1,
+      "Model llama3.1:8b is not installed": 1,
+      "Model qwen2.5:0.5b is not installed": 1,
+      "Model llama3.2:latest is not installed": 1,
+      "Model qwen3:14b is not installed": 1,
+      "Model qwen3:30b-a3b is not installed": 1,
+      "Model llama3.3:70b is not installed": 1,
+      "Model mistral-small3.2 is not installed": 1,
+      "No available Ollama models found for basic text test": 1,
+      "requires a reachable docker daemon with the test image pulled": 16
+    }
+  },
+  "native_relay": {
+    "tests": 143,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "passed": 143,
+    "command": "TASK004_NATIVE_TRANSPORT=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv/bin/python -m pytest tests/model_relay --confcutdir=tests/model_relay -q",
+    "environment": "Fixed local fake provider and dummy tokens only; exact-port native child policies; no outer policy nesting"
+  },
+  "macos_test_environment": {
+    "temp_root": "/private/tmp",
+    "temp_reason": "Existing no-symlink agent-path tests reject the default /var alias",
+    "ps_reason": "Seatbelt refuses the setuid system ps; use a disposable copy with setuid removed and ad-hoc signature, never modify /bin/ps",
+    "ps_original_sha256": "d0e7b30250a9b1bd2afd1d6462a10d8a2d10ca448d9ce76be067db8a9bf459e0",
+    "ps_disposable_sha256": "16b3b7d1b430a5545eee997b2e4db4e83e8dcc8a88e8a6788b6084e316afb517",
+    "ps_disposable_mode": "0o700",
+    "local_process_tests_passed": 24
+  },
+  "package_sha256": "67c40636a5a68e804ed7067964bdc0803cede97f14ed84e58e13bc03d640caec",
+  "source_base": "cef8b1a6b8ca38ca6d7721daa4a695f4c392cd47",
+  "source_sha256": {
+    "src/gimle/hugin/agent/session.py": "0372fdaa6c3bb01c9b54616b1ce8f1c12d5f41b2d674b0478e0d21897f5900d1",
+    "src/gimle/hugin/interaction/ask_oracle.py": "e44f539c8b51d5dd6d98e51584002d9e2a7524d0f17506593e915d5825a0baa7",
+    "src/gimle/hugin/llm/models/openai.py": "e662c9ff8b7e6f1d7bd624ff3b46ce8174b3c1163792b1e74f2b5b061441026d",
+    "src/gimle/hugin/integrations/unix_transport.py": "f334f29b3255cd9972d86ba31df00841d4c9567ea74d2cada9dc98257e647042",
+    "tests/model_relay/unix_relay.py": "9de32646b96929b814b48d3f2c2febebf924f6eab9ac6e3295b5a20eba48c82f",
+    "tests/model_relay/check_cli_configuration.py": "b56f43ea374965fbc8d96affc13507655cc4d4eb15d5f259fa58f49727c0ad9b",
+    "scripts/sync_packaged_examples.py": "745ac1771cd519238c05ec5bf2e5b6b51fdab12652b512334559f2619181bd35",
+    "uv.lock": "24dfcac3e31ad31e33a3b7d852d5c07d01400a7c6988c4367e9d40e511b582d9"
+  },
+  "required_hooks": {
+    "command": "uv run --offline pre-commit run --all-files",
+    "passed": [
+      "trailing-whitespace",
+      "end-of-file-fixer",
+      "check-yaml",
+      "isort",
+      "black",
+      "flake8",
+      "mypy",
+      "detect-secrets"
+    ],
+    "count": 8
+  },
+  "fixes": [
+    "Explicitly type the Unix traversal work list",
+    "Annotate the packaging file iterator",
+    "Correct missing/malformed docstrings without changing executable ASTs",
+    "Allowlist only reviewed public digest fingerprints and synthetic test credentials; retain detector rules"
+  ],
+  "review": "Correctness, security and scope judges verified narrow fixes; no remaining significant findings",
+  "actual_model_spend_usd": 0,
+  "deployment": false,
+  "live_experiment": false,
+  "taskvalet_publication": false,
+  "historical_evidence": "Earlier blocked-dependency reports retain their original source pins and are superseded for check readiness by this qualification record"
+}

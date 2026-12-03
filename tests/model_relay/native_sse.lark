@@ -1,0 +1,4 @@
+start: event+
+event: "event: " EVENT "\n" "data: " DATA "\n\n"
+EVENT: /[a-zA-Z_][a-zA-Z0-9_.-]*/
+DATA: /[^\r\n]+/

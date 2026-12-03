@@ -39,6 +39,7 @@ class TestReading:
     """What gets read, and what is refused."""
 
     def test_it_reads_a_named_file(self, tmp_path):
+        """Check it reads a named file."""
         spec = tmp_path / "openapi.yaml"
         spec.write_text("openapi: 3.0.0\npaths: {}\n")
 
@@ -61,6 +62,7 @@ class TestReading:
         assert any("nope.txt" in problem for problem in problems)
 
     def test_a_binary_file_is_refused(self, tmp_path):
+        """Check a binary file is refused."""
         blob = tmp_path / "image.png"
         blob.write_bytes(b"\x89PNG\r\n\x1a\n\x00\xff\xfe")
 
@@ -70,6 +72,7 @@ class TestReading:
         assert problems
 
     def test_a_large_file_is_truncated_and_says_so(self, tmp_path):
+        """Check a large file is truncated and says so."""
         big = tmp_path / "big.txt"
         big.write_text("x" * (MAX_FILE_CHARS + 5_000))
 
@@ -91,6 +94,7 @@ class TestReading:
         assert sum(len(f["content"]) for f in files) <= MAX_TOTAL_CHARS
 
     def test_extra_files_are_dropped_and_reported(self, tmp_path):
+        """Check extra files are dropped and reported."""
         paths = []
         for index in range(MAX_FILES + 3):
             path = tmp_path / f"f{index}.txt"
@@ -107,6 +111,7 @@ class TestTheContentIsFramedAsData:
     """The mitigation that makes this safe enough to ship."""
 
     def test_it_is_wrapped_in_delimiters(self, tmp_path):
+        """Check it is wrapped in delimiters."""
         spec = tmp_path / "openapi.yaml"
         spec.write_text(INJECTION)
         files, _ = read_reference_files([str(spec)])
@@ -156,13 +161,17 @@ class TestTheBuilderDoesNotGetTheFilesystem:
         )
 
     def test_no_general_read_file_tool(self):
-        """Spec 2.4 suggested adding it; 013's audit rejects it, and 013
-        is the task whose closure rule this has to satisfy."""
+        """Check no general read file tool.
+
+        Spec 2.4 suggested adding it; 013's audit rejects it, and 013
+        is the task whose closure rule this has to satisfy.
+        """
         for name in ("agent_builder", "agent_builder_interactive"):
             tools = self._config(name)["tools"]
             assert not any("read_file" in tool for tool in tools), name
 
     def test_no_general_list_files_tool(self):
+        """Check no general list files tool."""
         for name in ("agent_builder", "agent_builder_interactive"):
             tools = self._config(name)["tools"]
             assert not any("list_files" in tool for tool in tools), name
@@ -175,13 +184,17 @@ class TestTheTasksAcceptIt:
         return yaml.safe_load((BUILDER / "tasks" / f"{name}.yaml").read_text())
 
     def test_build_agent_takes_reference_files(self):
+        """Check build agent takes reference files."""
         task = self._task("build_agent")
 
         assert "reference_files" in task["parameters"]
         assert "{{ reference_files.value }}" in task["prompt"]
 
     def test_edit_agent_takes_reference_files(self):
-        """ "Make it match this spec" is a common edit."""
+        """Check edit agent takes reference files.
+
+        "Make it match this spec" is a common edit.
+        """
         task = self._task("edit_agent")
 
         assert "reference_files" in task["parameters"]
@@ -205,6 +218,7 @@ class TestTheFlagIsWired:
     """
 
     def test_the_flag_exists_and_repeats(self):
+        """Check the flag exists and repeats."""
         from gimle.hugin.cli.create_agent import build_parser
 
         args = build_parser().parse_args(
@@ -214,6 +228,7 @@ class TestTheFlagIsWired:
         assert args.reference_file == ["/a", "/b"]
 
     def test_it_defaults_to_none(self):
+        """Check it defaults to none."""
         from gimle.hugin.cli.create_agent import build_parser
 
         args = build_parser().parse_args(["--name", "x"])

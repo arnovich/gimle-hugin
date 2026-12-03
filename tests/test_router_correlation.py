@@ -267,6 +267,7 @@ def test_sub_agents_of_one_edition_share_the_id(
 
 
 def test_budget_session_scope_resets_on_exception(enabled):
+    """Check budget session scope resets on exception."""
     with correlation_scope("outer"):
         with pytest.raises(RuntimeError):
             with correlation_scope("inner"):

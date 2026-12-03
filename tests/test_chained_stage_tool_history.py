@@ -33,7 +33,7 @@ TOOL_USE_ID = "toolu_stage_one_finish"
 
 @pytest.fixture
 def text_tool():
-    """A terminating tool that answers with text rather than a tool_use."""
+    """Create a terminating tool that returns text instead of tool_use."""
     tool = Tool(
         name="spy_finish",
         description="Ends a stage",

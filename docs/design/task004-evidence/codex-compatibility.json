@@ -1,0 +1,306 @@
+{
+  "scope": "Metadata/schema/config-check only. No CLI session, provider request or listener.",
+  "status": "Configuration-load validation PASSED on pinned macOS CLI; native model loop and Linux profile remain NO-GO",
+  "binary_version": "0.166.0-alpha.5.1",
+  "binary_sha256": "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea",
+  "help_probes": [
+    {
+      "args": [
+        "debug",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "Debugging tools\n\nUsage: codex debug [OPTIONS] <COMMAND>\n\nCommands:\n  models        Render the raw model catalog as JSON\n  app-server    Tooling: helps debug the app server\n  prompt-input  Render the model-visible prompt input list as JSON\n  help          Print this message or the help of the given subcommand(s)\n\nOptions:\n  -c, --config <key=value>\n          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n          \n          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n          shell_environment_policy.inherit=all`\n\n      --enable <FEATURE>\n          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n\n      --disable <FEATURE>\n          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: File exists (os error 17)\n"
+    },
+    {
+      "args": [
+        "app-server",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "[experimental] Run the app server or related tooling\n\nUsage: codex app-server [OPTIONS] [COMMAND]\n\nCommands:\n  daemon                Manage the local app-server daemon\n  proxy                 Proxy stdio bytes to the running app-server control socket\n  generate-ts           [experimental] Generate TypeScript bindings for the app server protocol\n  generate-json-schema  [experimental] Generate JSON Schema for the app server protocol\n  help                  Print this message or the help of the given subcommand(s)\n\nOptions:\n  -c, --config <key=value>\n          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n          \n          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n          shell_environment_policy.inherit=all`\n\n      --startup-sign-out\n          Sign out using the managed auth path before loading fresh startup requirements\n\n      --enable <FEATURE>\n          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n\n      --print-startup-config\n          Validate configuration and print requirements as JSON without starting the app server\n\n      --disable <FEATURE>\n          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n\n      --startup-client-info <STARTUP_CLIENT_INFO>\n          ClientInfo JSON used for configuration/auth request identity\n\n      --cloud-skills-snapshot <PATH>\n          Load frozen cloud skills from a JSON snapshot instead of a live skill service\n\n      --code-mode-host <URL>\n          Connect to a remote code-mode host instead of starting a local host\n\n      --strict-config\n          Error out when config.toml contains fields that are not recognized by this version of\n          Codex\n\n      --listen <URL>\n          Transport endpoint URL. Supported values: `stdio://` (default), `unix://`, `unix://PATH`,\n          `ws://IP:PORT`, `off`\n          \n          [default: stdio://]\n\n      --stdio\n          Use stdio as the transport (equivalent to `--listen stdio://`)\n\n      --analytics-default-enabled\n          Controls whether analytics are enabled by default.\n          \n          Analytics are disabled by default for app-server. Users have to explicitly opt in via the\n          `analytics` section in the config.toml file.\n          \n          However, for first-party use cases like the VSCode IDE extension, we default analytics to\n          be enabled by default by setting this flag. Users can still opt out by setting this in\n          their config.toml:\n          \n          ```toml [analytics] enabled = false ```\n          \n          See https://developers.openai.com/codex/config-advanced/#metrics for more details.\n\n      --ws-auth <MODE>\n          Authentication mode for incoming WebSocket connections\n          \n          [possible values: capability-token, signed-bearer-token]\n\n      --ws-token-file <PATH>\n          Absolute path to the capability-token file\n\n      --ws-token-sha256 <HEX>\n          Hex-encoded SHA-256 digest of the capability token\n\n      --ws-shared-secret-file <PATH>\n          Absolute path to the shared secret file for signed JWT bearer tokens\n\n      --ws-issuer <ISSUER>\n          Expected issuer for signed JWT bearer tokens\n\n      --ws-audience <AUDIENCE>\n          Expected audience for signed JWT bearer tokens\n\n      --ws-max-clock-skew-seconds <SECONDS>\n          Maximum clock skew when validating signed JWT bearer tokens\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: File exists (os error 17)\n"
+    },
+    {
+      "args": [
+        "app-server",
+        "generate-json-schema",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "[experimental] Generate JSON Schema for the app server protocol\n\nUsage: codex app-server generate-json-schema [OPTIONS] --out <DIR>\n\nOptions:\n  -c, --config <key=value>\n          Override a configuration value that would otherwise be loaded from `~/.codex/config.toml`.\n          Use a dotted path (`foo.bar.baz`) to override nested values. The `value` portion is parsed\n          as TOML. If it fails to parse as TOML, the raw string is used as a literal.\n          \n          Examples: - `-c model=\"o3\"` - `-c 'sandbox_permissions=[\"disk-full-read-access\"]'` - `-c\n          shell_environment_policy.inherit=all`\n\n  -o, --out <DIR>\n          Output directory where the schema bundle will be written\n\n      --enable <FEATURE>\n          Enable a feature (repeatable). Equivalent to `-c features.<name>=true`\n\n      --experimental\n          Include experimental methods and fields in the generated output\n\n      --disable <FEATURE>\n          Disable a feature (repeatable). Equivalent to `-c features.<name>=false`\n\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: File exists (os error 17)\n"
+    }
+  ],
+  "schema_generation": {
+    "binary_sha256": "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea",
+    "args": [
+      "app-server",
+      "generate-json-schema",
+      "--experimental",
+      "--out",
+      "/Users/erikarne/gimle/hugin-task004-planning/codex-generated-schemas"
+    ],
+    "policy": "(version 1) (allow default) (deny network*) (deny file-write*) (deny file-read* (subpath \"/Users/erikarne/.codex\") (subpath \"/Users/erikarne/.claude\") (literal \"/Users/erikarne/.claude.json\") (subpath \"/Users/erikarne/.config\") (subpath \"/Users/erikarne/.ssh\") (literal \"/Users/erikarne/gimle/.env\")) (allow file-write* (subpath \"/Users/erikarne/gimle/hugin-task004-planning/codex-generated-schemas\"))",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: File exists (os error 17)\n"
+  },
+  "schema_manifest_sha256": "88a45e211ac177d68bcd6092715bccd201dd8ca9538c5c52937638e86a3f9421",
+  "schema_file_count": 466,
+  "config_schema_source": "codex-generated-schemas/v2/ConfigReadResponse.json",
+  "config_schema_sha256": "4ec77e1a3eed746037149799c3b6bb8fe7b4b593e5930fc9f410e6282de9df50",
+  "generated_config_definition": {
+    "additionalProperties": true,
+    "properties": {
+      "analytics": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/AnalyticsConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "approval_policy": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/AskForApproval"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "approvals_reviewer": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ApprovalsReviewer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "[UNSTABLE] Optional default for where approval requests are routed for review."
+      },
+      "apps": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/AppsConfig"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "browser_use": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/BrowserUseConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "compact_prompt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "computer_use": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ComputerUseConfig"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "desktop": {
+        "additionalProperties": true,
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "developer_instructions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "forced_chatgpt_workspace_id": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ForcedChatgptWorkspaceIds"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "forced_login_method": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ForcedLoginMethod"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "instructions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "model_auto_compact_token_limit": {
+        "format": "int64",
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "model_auto_compact_token_limit_scope": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/AutoCompactTokenLimitScope"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "model_context_window": {
+        "format": "int64",
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "model_provider": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "model_reasoning_effort": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ReasoningEffort"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "model_reasoning_summary": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ReasoningSummary"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "model_verbosity": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/Verbosity"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "review_model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "sandbox_mode": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/SandboxMode"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sandbox_workspace_write": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/SandboxWorkspaceWrite"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "service_tier": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "tools": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/ToolsV2"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "web_search": {
+        "anyOf": [
+          {
+            "$ref": "#/definitions/WebSearchMode"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "type": "object"
+  },
+  "limits_of_schema": "Config allows additionalProperties and does not declare model_providers: it cannot validate provider wire/auth/retry controls.",
+  "startup_config_probe": {
+    "args": [
+      "--strict-config",
+      "-c",
+      "model_provider=\"taskvalet\"",
+      "-c",
+      "model_providers.taskvalet={name=\"Taskvalet\",base_url=\"http://127.0.0.1:43191/v1\",wire_api=\"responses\",env_key=\"TASKVALET_GATEWAY_TOKEN\",requires_openai_auth=false,request_max_retries=0,stream_max_retries=0,supports_websockets=false}",
+      "app-server",
+      "--print-startup-config"
+    ],
+    "exit": 1,
+    "stdout": "{\"error\":{\"code\":-32600,\"data\":{\"reason\":\"configLoad\",\"filePath\":null,\"line\":null,\"column\":null,\"detail\":\"Failed to read config file /Users/erikarne/.codex/config.toml: Operation not permitted (os error 1)\"},\"message\":\"failed to load configuration: Failed to read config file /Users/erikarne/.codex/config.toml: Operation not permitted (os error 1)\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: File exists (os error 17)\nError: startup configuration unavailable\n",
+    "policy": "(version 1) (allow default) (deny network*) (deny file-write*) (deny file-read* (subpath \"/Users/erikarne/.codex\") (subpath \"/Users/erikarne/.claude\") (literal \"/Users/erikarne/.claude.json\") (subpath \"/Users/erikarne/.config\") (subpath \"/Users/erikarne/.ssh\") (literal \"/Users/erikarne/gimle/.env\"))",
+    "network": "denied",
+    "session_started": false
+  },
+  "next_gate": "Qualify actual model/tool transport and effective controls in a separately authorized deterministic native-runtime rehearsal; config parsing alone is not behavioral conformance.",
+  "followup_evidence": "codex-isolated-configuration.json",
+  "historical_probe_note": "The denied-personal-config probe below predates the successful ENOENT-masked follow-up. It is retained as history, not the current config-validation outcome."
+}

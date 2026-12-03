@@ -32,7 +32,7 @@ def _args(**overrides):
 
 @pytest.fixture
 def agent_dir(tmp_path):
-    """A directory that looks like an agent."""
+    """Create a directory containing an agent."""
     root = tmp_path / "demo_agent"
     (root / "configs").mkdir(parents=True)
     (root / "configs" / "demo.yaml").write_text("name: demo\n")

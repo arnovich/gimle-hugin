@@ -31,6 +31,7 @@ WRITE_TOOLS = {
 
 @pytest.fixture
 def task():
+    """Provide the packaged improve-agent task."""
     return yaml.safe_load(
         (BUILDER / "tasks" / "improve_agent.yaml").read_text()
     )
@@ -72,17 +73,22 @@ class TestAnalyzeTracesTool:
 
     @pytest.fixture
     def stack(self):
+        """Provide a controlled agent stack for the test."""
         environment = SimpleNamespace(env_vars={})
         return SimpleNamespace(agent=SimpleNamespace(environment=environment))
 
     def test_a_missing_directory_is_an_error(self, stack, tmp_path):
+        """Check a missing directory is an error."""
         response = analyze_traces(stack, str(tmp_path / "nope"))
 
         assert response.is_error
 
     def test_a_directory_that_is_not_storage_is_an_error(self, stack, tmp_path):
-        """Reporting "0 runs" for a mistyped path reads as "never run",
-        which is a different conclusion entirely."""
+        """Check a directory that is not storage is an error.
+
+        Reporting "0 runs" for a mistyped path reads as "never run",
+        which is a different conclusion entirely.
+        """
         (tmp_path / "src").mkdir()
 
         response = analyze_traces(stack, str(tmp_path / "src"))

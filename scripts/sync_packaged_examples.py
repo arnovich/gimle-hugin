@@ -16,6 +16,7 @@ other. Run this script to resync:
 
 import shutil
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ SKIP_DIRECTORIES = {"__pycache__", "storage", "artifacts_output", ".git"}
 KEEP_SUFFIXES = {".yaml", ".yml", ".py", ".md"}
 
 
-def wanted_files(root: Path):
+def wanted_files(root: Path) -> Iterator[Path]:
     """Yield the files worth shipping, relative to ``root``."""
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.is_symlink():
