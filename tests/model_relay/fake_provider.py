@@ -37,13 +37,20 @@ def evidence(proof_ref: str, options: dict) -> tuple[bool, dict]:
 class FakeProvider:
     """Serve at most three deterministic requests per native protocol."""
 
-    def __init__(self, *, model: str = MODEL, fault: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        model: str = MODEL,
+        fault: str | None = None,
+        max_turns: int = 3,
+    ) -> None:
         """Create only a loopback listener and bounded in-memory transcript."""
         self.requests: list[dict] = []
         self.errors: list[str] = []
         self.lock = threading.Lock()
         self.model = model
         self.fault = fault
+        self.max_turns = max_turns
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -72,7 +79,10 @@ class FakeProvider:
                         turn = 1 + sum(
                             r["path"] == self.path for r in owner.requests
                         )
-                        if turn > 3 or body.get("model") != owner.model:
+                        if (
+                            turn > owner.max_turns
+                            or body.get("model") != owner.model
+                        ):
                             raise ValueError("model_or_call_bound")
                         owner.requests.append({"path": self.path, "body": body})
                     tool = owner.validate(body, turn)
@@ -134,6 +144,11 @@ class FakeProvider:
                         "missing_fixture_tool",
                         "missing_error_feedback",
                         "missing_success_feedback",
+                        "unexpected_native_tool_count",
+                        "missing_native_feedback",
+                        "native_feedback_changed",
+                        "native_schema_changed",
+                        "missing_scoped_tool",
                     }
                     owner.errors.append(
                         str(error)

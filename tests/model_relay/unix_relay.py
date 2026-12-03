@@ -218,9 +218,12 @@ class UnixRelay:
 class MemberFrontend:
     """A native HTTP compatibility endpoint with only one Unix capability."""
 
-    def __init__(self, client: UnixRelayClient):
+    def __init__(self, client: UnixRelayClient, *, dialect: str | None = None):
         """Bind one Unix member capability and a separate native HTTP token."""
         self.client = client
+        self.dialect = client.member if dialect is None else dialect
+        if self.dialect not in PATHS:
+            raise TransportError("Unsupported native dialect")
         self.token = str(uuid4()) + str(uuid4())
 
     def endpoint(self):
@@ -268,7 +271,7 @@ class MemberFrontend:
                 try:
                     expected_path = (
                         f"/members/{owner.client.member}/v1"
-                        + PATHS[owner.client.member]
+                        + PATHS[owner.dialect]
                     )
                     size = int(self.headers.get("Content-Length", "0"))
                     if (

@@ -63,7 +63,6 @@ FIELDS = {
 def fixture_package_digest() -> str:
     """Bind this adapter and actual Taskvalet accounting sources, not placeholders."""
     directory = Path(__file__).resolve().parent
-    root = directory.parents[1]
     sources = [
         directory / name
         for name in [
@@ -75,20 +74,35 @@ def fixture_package_digest() -> str:
             "hugin_budget_runner.py",
             "shared_native_fixture.py",
             "unix_relay.py",
+            "coordination.py",
+            "coordination_native.py",
         ]
     ]
+    from gimle.hugin.agent.session import Session
+    from gimle.hugin.integrations.unix_transport import UnixRelayClient
+    from gimle.hugin.interaction.ask_oracle import AskOracle
+    from gimle.hugin.llm.models.openai import OpenAIModel
+
     sources += [
-        root / "src/gimle/hugin" / name
-        for name in [
-            "agent/session.py",
-            "interaction/ask_oracle.py",
-            "llm/models/openai.py",
-            "integrations/unix_transport.py",
-        ]
+        Path(inspect.getfile(value))
+        for value in (Session, AskOracle, OpenAIModel, UnixRelayClient)
     ]
     sources += [
         Path(inspect.getfile(cls))
         for cls in [RunLedger, MeteredRelay, HostRuns, validate_cost_bounds]
+    ]
+    from taskvalet.swarm_bridges import CodingAgentBridge, bind_hugin_member
+    from taskvalet.swarm_conformance import _Fixture
+    from taskvalet.swarm_member import MemberTools
+
+    sources += [
+        Path(inspect.getfile(value))
+        for value in (
+            CodingAgentBridge,
+            bind_hugin_member,
+            _Fixture,
+            MemberTools,
+        )
     ]
     pins = {
         str(path): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -257,13 +271,19 @@ class MeteredGateway:
     """One fake-only gateway, real MeteredRelay and one canonical shared ledger."""
 
     def __init__(
-        self, budget, upstream, *, drop_after_settle: bool = False
+        self,
+        budget,
+        upstream,
+        *,
+        drop_after_settle: bool = False,
+        claim_check=None,
     ) -> None:
         """Retain only fixture capabilities; never register actors or launch work."""
         self.budget, self.upstream = budget, upstream
         self.observations: list[dict] = []
         self.closed = threading.Event()
         self.drop_after_settle = drop_after_settle
+        self.claim_check = claim_check
         self.server = None
         origin = urlparse(upstream.base_url)
         if (
@@ -284,8 +304,17 @@ class MeteredGateway:
         ):
             raise RunRefused("Prepared native package or policy differs")
         self.policies = {m.name: m for m in budget.spec.members}
-        if set(self.policies) != set(PATHS):
-            raise RunRefused("Use the exact two fixture members")
+        self.dialects = {
+            name: "hugin" if policy.runtime == "hugin" else "codex"
+            for name, policy in self.policies.items()
+        }
+        self.paths = {
+            name: PATHS[dialect] for name, dialect in self.dialects.items()
+        }
+        if set(self.policies) != set(budget.tokens):
+            raise RunRefused(
+                "Fixture capabilities differ from prepared members"
+            )
         self.relay = MeteredRelay(
             budget.ledger, budget.tokens, self._provider, budget.clock
         )
@@ -308,21 +337,24 @@ class MeteredGateway:
         ):
             raise RunRefused("Invalid native attempt ID")
         policy = self.policies[member]
+        if self.claim_check is not None and not self.claim_check(member):
+            raise RunRefused("Fixture member no longer admitted")
+        dialect = self.dialects[member]
         if (
             type(body) is not dict
-            or set(body) - FIELDS[member]
+            or set(body) - FIELDS[dialect]
             or body.get("model") != policy.model
         ):
             raise RunRefused("Native policy refused")
         local_tools(body.get("tools"))
-        if member == "codex" and (
+        if dialect == "codex" and (
             body.get("store") is not False or body.get("stream") is not True
         ):
             raise RunRefused("Only stateless SSE is admitted")
         normalized = dict(body)
         limit_field = (
             "max_completion_tokens"
-            if member == "hugin"
+            if dialect == "hugin"
             else "max_output_tokens"
         )
         normalized.setdefault(limit_field, policy.max_output_tokens)
@@ -374,7 +406,7 @@ class MeteredGateway:
         ) as client:
             with client.stream(
                 "POST",
-                self.upstream.base_url + PATHS[member],
+                self.upstream.base_url + self.paths[member],
                 headers={
                     "Authorization": "Bearer fixture-only-not-a-provider-key"
                 },
@@ -391,12 +423,14 @@ class MeteredGateway:
                         raise RunRefused("Native response refused")
                     chunks.extend(chunk)
         usage = terminal_usage(
-            bytes(chunks), member, payload["max_output_tokens"]
+            bytes(chunks), self.dialects[member], payload["max_output_tokens"]
         )
         observation["usage"] = usage
         response_body = {
             "content_type": (
-                "application/json" if member == "hugin" else "text/event-stream"
+                "application/json"
+                if self.dialects[member] == "hugin"
+                else "text/event-stream"
             ),
             "body": chunks.decode("utf-8"),
         }
@@ -430,7 +464,7 @@ class MeteredGateway:
                     member = next(
                         (
                             m
-                            for m, p in PATHS.items()
+                            for m, p in owner.paths.items()
                             if self.path == f"/members/{m}/v1{p}"
                         ),
                         None,

@@ -13,8 +13,8 @@ BINARY = Path(
     "/Applications/ChatGPT.app/Contents/Resources/codex-cli/"
     "CodexCLI.app/Contents/MacOS/codex"
 )
-PIN = "58a91f6ea19bea477ae3a2ec48d619f0039afe75d3476260747e11d201fa7cea"  # pragma: allowlist secret - public executable hash
-VERSION = "0.166.0-alpha.5.1"
+PIN = "e1c3d034b7fd295d160d6ab412357f9c54241c8ed7a2a861f4730b8a4dd88ddb"  # pragma: allowlist secret - public executable hash
+VERSION = "0.171.0-alpha.13.2"
 CONTROL_PYTHON = Path(
     "/Library/Developer/CommandLineTools/Library/Frameworks/"
     "Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python"

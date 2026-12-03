@@ -7,6 +7,15 @@ import pytest
 
 
 @pytest.fixture
+def coordination_trial(tmp_path):
+    """Keep synthetic API credentials, claims and journals inside one test root."""
+    from .coordination import CoordinationTrial
+
+    with CoordinationTrial(tmp_path / "coordination") as trial:
+        yield trial
+
+
+@pytest.fixture
 def relay_examples() -> dict:
     """Load the explicitly synthetic protocol examples."""
     path = Path(__file__).parent / "fixtures" / "conversations.json"
@@ -322,3 +331,30 @@ def native_gateway(request):
             )
 
     return gateway
+
+
+@pytest.fixture
+def review_stop_events():
+    """Return a strict synthetic CLI stop trace with no authority-bearing data."""
+    url = "http://127.0.0.1:12345/members/coding/v1"
+    message = (
+        "unexpected status 503 Service Unavailable: private relay refused, url: "
+        + url
+        + "/responses"
+    )
+    return url, [
+        {"type": "thread.started", "thread_id": "fixture"},
+        {"type": "turn.started"},
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "mcp_tool_call",
+                "tool": "taskvalet_result",
+                "arguments": {"task": "exact-task"},
+                "status": "completed",
+                "error": None,
+            },
+        },
+        {"type": "error", "message": message},
+        {"type": "turn.failed", "error": {"message": message}},
+    ]

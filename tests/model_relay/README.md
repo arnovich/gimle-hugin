@@ -178,3 +178,34 @@ supersedes that dependency blocker: 1,992 project tests pass with 63 capability 
 opt-in skips, and all 143 relay cases pass against the locked SDKs. The native
 tests use only the deterministic fake. See the private Unix design for the macOS
 offline test environment and remaining production gates.
+
+## Native Taskvalet coordination
+
+`test_coordination.py` joins both real native engines to Task044's guarded tools
+and isolated APIs. The five-member, two-team scenario publishes attributed
+synthetic checked evidence, fetches and carries peer source/provenance, records
+independent review and synthesis, and unlocks only the selected follow-up while
+preserving the owner queue. Hugin runs its actual Session/SDK in the trusted test
+host; Codex uses a restricted child and host-owned CodingAgentBridge service.
+Native credentials and journals stay in the fixture host. Closing model requests
+after Review are refused before reservation, and the final ledger is sealed.
+
+The suite now has 161 cases, including 18 coordination cases. Run the latter
+with the same explicit native opt-in and pinned CLI requirements:
+
+```sh
+TASK004_NATIVE_TRANSPORT=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest \
+  tests/model_relay/test_coordination.py --confcutdir=tests/model_relay -q
+```
+
+The native tests must run from a parent allowed to install the child policy;
+macOS rejects nested policies. Runtime imports can come from non-editable wheels:
+copy this test package outside both checkouts, install the pinned runtimes and
+dependencies, and run there. The digest pins actually imported runtime modules.
+The Taskvalet companion's private `_Fixture` is used as version-pinned test
+scaffolding, not promoted to a supported public application API.
+
+See [native coordination scope and results](../../docs/design/004-native-coordination.md)
+for the CLI schema projection, controlled stop behavior, installed-dependency
+snapshot boundary and remaining production gates. These are prescribed model
+responses and synthetic checker reports; no real provider or Lean kernel runs.
