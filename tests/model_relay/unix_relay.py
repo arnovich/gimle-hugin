@@ -11,10 +11,10 @@ import socketserver
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import HTTPServer
 from pathlib import Path
 from tempfile import mkdtemp
-from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from gimle.hugin.integrations.unix_transport import (
@@ -27,7 +27,8 @@ from gimle.hugin.integrations.unix_transport import (
     send_frame,
 )
 
-from .metered_gateway import PATHS, decode_json
+if TYPE_CHECKING:
+    from taskvalet.swarm_host.native_frontend import NativeFrontend
 
 
 class _BoundedThreads(socketserver.ThreadingMixIn):
@@ -215,111 +216,26 @@ class UnixRelay:
             pass
 
 
-class MemberFrontend:
-    """A native HTTP compatibility endpoint with only one Unix capability."""
+def member_frontend(
+    relay: UnixRelay, member: str, *, dialect: str | None = None
+) -> "NativeFrontend":
+    """Use Taskvalet's actual native adapter with the original prepared bounds."""
+    from taskvalet.swarm_host.native_frontend import (
+        FrontendConfig,
+        NativeFrontend,
+    )
 
-    def __init__(self, client: UnixRelayClient, *, dialect: str | None = None):
-        """Bind one Unix member capability and a separate native HTTP token."""
-        self.client = client
-        self.dialect = client.member if dialect is None else dialect
-        if self.dialect not in PATHS:
-            raise TransportError("Unsupported native dialect")
-        self.token = str(uuid4()) + str(uuid4())
-
-    def endpoint(self):
-        """Expose only this member's HTTP compatibility URL to its runtime."""
-        return SimpleNamespace(
-            server=self.server,
-            base_url=(
-                f"http://127.0.0.1:{self.server.server_port}"
-                f"/members/{self.client.member}/v1"
-            ),
-        )
-
-    def __enter__(self):
-        """Start a fixture endpoint; no upstream URL or budget lives here."""
-        owner = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def setup(self):
-                """Bound the entire connection, including slow HTTP headers."""
-                super().setup()
-                self.timer = threading.Timer(10, self.expire)
-                self.timer.daemon = True
-                self.timer.start()
-
-            def expire(self):
-                """Interrupt blocked I/O without accepting a replacement call."""
-                try:
-                    self.connection.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-
-            def finish(self):
-                """Reap the owned deadline timer with this connection."""
-                self.timer.cancel()
-                self.timer.join()
-                super().finish()
-
-            def log_message(self, *args):
-                """Do not log credential-bearing headers or model bodies."""
-
-            def do_POST(self):
-                """Translate native HTTP into one authenticated Unix exchange."""
-                self.close_connection = True
-                self.connection.settimeout(5)
-                try:
-                    expected_path = (
-                        f"/members/{owner.client.member}/v1"
-                        + PATHS[owner.dialect]
-                    )
-                    size = int(self.headers.get("Content-Length", "0"))
-                    if (
-                        self.path != expected_path
-                        or not 0 < size <= 1_000_000
-                        or len(self.headers.get_all("Content-Length", [])) != 1
-                        or len(self.headers.get_all("Authorization", [])) != 1
-                        or len(self.headers.get_all("Idempotency-Key", [])) > 1
-                        or self.headers.get("Transfer-Encoding")
-                        or self.headers.get("Content-Encoding")
-                        or not hmac.compare_digest(
-                            self.headers.get("Authorization", ""),
-                            "Bearer " + owner.token,
-                        )
-                    ):
-                        raise TransportError("Native frontend refused")
-                    raw = self.rfile.read(size)
-                    if len(raw) != size:
-                        raise TransportError("Native request ended early")
-                    body = decode_json(raw.decode("utf-8"))
-                    attempt = self.headers.get("Idempotency-Key") or str(
-                        uuid4()
-                    )
-                    with owner.client.exchange(attempt, body) as result:
-                        wire = result["body"].encode("utf-8")
-                        self.send_response(200)
-                        self.send_header("Content-Type", result["content_type"])
-                        self.send_header("Content-Length", str(len(wire)))
-                        self.end_headers()
-                        self.wfile.write(wire)
-                        self.wfile.flush()
-                except Exception:
-                    try:
-                        wire = b'{"error":{"message":"private relay refused"}}'
-                        self.send_response(503)
-                        self.send_header("Content-Length", str(len(wire)))
-                        self.end_headers()
-                        self.wfile.write(wire)
-                    except OSError:
-                        pass
-
-        self.server = _HTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever)
-        self.thread.start()
-        return self
-
-    def __exit__(self, *args):
-        """Join only this frontend's owned HTTP handlers."""
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join()
+    policy = relay.core.policies[member]
+    expected = "hugin" if policy.runtime == "hugin" else "codex"
+    if dialect is not None and dialect != expected:
+        raise ValueError("Frontend dialect differs from the original runtime")
+    return NativeFrontend(
+        relay.client(member),
+        FrontendConfig(
+            member=member,
+            dialect=expected,
+            model=policy.model,
+            max_request_bytes=policy.max_request_bytes,
+            max_output_tokens=policy.max_output_tokens,
+        ),
+    )

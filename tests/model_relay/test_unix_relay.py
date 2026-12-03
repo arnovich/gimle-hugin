@@ -16,9 +16,9 @@ UnixRelay = importlib.import_module(".unix_relay", __package__).UnixRelay
 MeteredGateway = importlib.import_module(
     ".metered_gateway", __package__
 ).MeteredGateway
-MemberFrontend = importlib.import_module(
+member_frontend = importlib.import_module(
     ".unix_relay", __package__
-).MemberFrontend
+).member_frontend
 
 
 @pytest.mark.parametrize("member", ["hugin", "codex"])
@@ -113,13 +113,13 @@ def test_frontend_cleanup_interrupts_idle_or_incomplete_headers(
     with UnixRelay(MeteredGateway(shared_budget, synthetic_upstream)) as relay:
         started = time.monotonic()
         with socket.socket() as native:
-            with MemberFrontend(relay.client("hugin")) as frontend:
+            with member_frontend(relay, "hugin") as frontend:
                 native.connect(("127.0.0.1", frontend.server.server_port))
                 if partial:
                     native.sendall(partial)
                 deadline = time.monotonic() + 1
                 while True:
-                    with frontend.server.active_lock:
+                    with frontend.server.lock:
                         accepted = bool(frontend.server.active)
                     if accepted:
                         break

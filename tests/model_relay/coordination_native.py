@@ -30,7 +30,7 @@ from taskvalet.swarm_run import ClockReading, RunSpec
 from .coordination import CoordinationTrial, RecordedTools
 from .fake_provider import FakeProvider
 from .metered_gateway import MeteredGateway, decode_json, fixture_package_digest
-from .unix_relay import MemberFrontend, UnixRelay, _HTTPServer
+from .unix_relay import UnixRelay, _HTTPServer, member_frontend
 
 
 def codex_schema(value: Any) -> Any:
@@ -573,7 +573,7 @@ def run_native_trial(
                 dialect = "hugin" if runtime == "hugin" else "codex"
                 with own(
                     role + "-frontend",
-                    lambda: MemberFrontend(relay.client(role), dialect=dialect),
+                    lambda: member_frontend(relay, role, dialect=dialect),
                 ) as frontend:
                     directory = workspace / role
                     if runtime == "hugin":

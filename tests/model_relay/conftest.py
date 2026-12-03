@@ -304,7 +304,7 @@ def native_gateway(request):
     from types import SimpleNamespace
 
     from .metered_gateway import MeteredGateway
-    from .unix_relay import MemberFrontend, UnixRelay
+    from .unix_relay import UnixRelay, member_frontend
 
     @contextmanager
     def gateway(budget, upstream):
@@ -318,9 +318,7 @@ def native_gateway(request):
             else:
                 relay = stack.enter_context(UnixRelay(core))
                 frontends = {
-                    member: stack.enter_context(
-                        MemberFrontend(relay.client(member))
-                    )
+                    member: stack.enter_context(member_frontend(relay, member))
                     for member in budget.tokens
                 }
 
