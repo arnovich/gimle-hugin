@@ -29,6 +29,7 @@ def test_candidate_preserves_tested_run_and_exposes_real_gaps(
     assert trial.fixture.synthetic_jobs == 0
     assert report["missing_artifacts"] == [
         "coding_binary",
+        "glitnir_core_wheel",
         "glitnir_worker_wheel",
         "member_policy",
         "model_adapter",
