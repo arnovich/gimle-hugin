@@ -58,7 +58,12 @@ def prepare_candidate(
     inputs: dict[str, Path],
 ) -> tuple[MixedHostCandidate, dict]:
     """Copy explicit inert inputs once; retain the complete original RunSpec."""
-    if set(inputs) - {"hugin_wheel", "taskvalet_wheel"}:
+    if set(inputs) - {
+        "hugin_wheel",
+        "taskvalet_wheel",
+        "glitnir_core_wheel",
+        "glitnir_worker_wheel",
+    }:
         raise ValueError(
             "Only explicit wheel inputs are supported by this fixture"
         )

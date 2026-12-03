@@ -147,3 +147,29 @@ def test_candidate_preparation_never_overwrites_a_prior_package(
         ).digest
         == first.digest
     )
+
+
+def test_compiler_can_pin_both_explicit_split_wheel_inputs(
+    coordination_trial, split_candidate_inputs, tmp_path
+):
+    """Both worker artifacts can be carried into later installed service preparation."""
+    from .coordination_native import make_budget
+    from .qualification_package import prepare_candidate
+
+    budget = make_budget(coordination_trial, prepare_only=True)
+    before = budget.ledger.snapshot()
+    candidate, report = prepare_candidate(
+        coordination_trial,
+        budget,
+        tmp_path / "split-candidate",
+        split_candidate_inputs,
+    )
+    assert {"glitnir_core_wheel", "glitnir_worker_wheel"} <= {
+        pin.role for pin in candidate.artifacts
+    }
+    assert "glitnir_core_wheel" not in report["missing_artifacts"]
+    assert "glitnir_worker_wheel" not in report["missing_artifacts"]
+    assert "coding_binary" in report["missing_artifacts"]
+    assert not report["bundle_complete"] and not report["launch_allowed"]
+    assert budget.ledger.snapshot() == before and before["calls"] == 0
+    assert coordination_trial.fixture.synthetic_jobs == 0
