@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 from pathlib import Path
@@ -108,7 +109,18 @@ def run_codex(
         if (
             parsed.scheme != "http"
             or parsed.hostname != "127.0.0.1"
-            or parsed.path != "/invoke"
+            or not parsed.port
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or (
+                parsed.path != "/invoke"
+                and re.fullmatch(
+                    r"/members/[a-z][a-z0-9_-]{0,63}/tools/invoke", parsed.path
+                )
+                is None
+            )
         ):
             raise RuntimeError(
                 "Only the isolated fixture tool service is allowed"

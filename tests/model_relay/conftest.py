@@ -385,3 +385,82 @@ def candidate_inputs(tmp_path):
             path.write_bytes(b"Inert package fixture; not a runtime wheel.\n")
             inputs[role] = path
     return inputs
+
+
+@pytest.fixture(params=["context", "process"])
+def native_service_host(request, tmp_path):
+    """Exercise the same bootstrap in-process and as its exact service command."""
+    import json
+    import os
+    import selectors
+    import subprocess
+    import sys
+    from contextlib import contextmanager
+    from dataclasses import asdict
+    from types import SimpleNamespace
+
+    @contextmanager
+    def serve(config):
+        from taskvalet.swarm_host.native_bootstrap import NativeService
+
+        if request.param == "context":
+            with NativeService(config) as service:
+                yield service.frontend
+            return
+        credentials = tmp_path / "service-credentials"
+        credentials.mkdir(mode=0o700)
+        path = credentials / "member.json"
+        path.write_text(json.dumps(asdict(config)))
+        path.chmod(0o600)
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.endswith(("_API_KEY", "_TOKEN"))
+        }
+        env["CREDENTIALS_DIRECTORY"] = str(credentials)
+        process = subprocess.Popen(
+            [sys.executable, "-m", "taskvalet.swarm_host.native_bootstrap"],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+        try:
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                assert selector.select(
+                    timeout=7
+                ), "Service startup exceeded bound"
+            line = process.stdout.readline()
+            receipt = json.loads(line)
+            assert set(receipt) == {"member", "spec_sha256", "port"}
+            assert receipt["member"] == config.expected["member"]
+            assert receipt["spec_sha256"] == config.expected["spec_sha256"]
+            assert not any(
+                token in line
+                for token in (
+                    config.model_token,
+                    config.tool_token,
+                    config.model_capability,
+                    config.broker_capability,
+                )
+            )
+            server = SimpleNamespace(server_port=receipt["port"])
+            base = f"http://127.0.0.1:{server.server_port}/members/{receipt['member']}"
+            yield SimpleNamespace(
+                endpoint=lambda: SimpleNamespace(
+                    base_url=base + "/v1", server=server
+                ),
+                tools_url=base + "/tools",
+            )
+            process.terminate()
+            assert process.wait(timeout=3) == 0
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=3)
+            process.stdout.close()
+            process.stderr.close()
+
+    return serve

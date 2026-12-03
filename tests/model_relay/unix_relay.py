@@ -217,7 +217,7 @@ class UnixRelay:
 
 
 def member_frontend(
-    relay: UnixRelay, member: str, *, dialect: str | None = None
+    relay: UnixRelay, member: str, *, dialect: str | None = None, tools=None
 ) -> "NativeFrontend":
     """Use Taskvalet's actual native adapter with the original prepared bounds."""
     from taskvalet.swarm_host.native_frontend import (
@@ -238,4 +238,5 @@ def member_frontend(
             max_request_bytes=policy.max_request_bytes,
             max_output_tokens=policy.max_output_tokens,
         ),
+        tools=tools,
     )

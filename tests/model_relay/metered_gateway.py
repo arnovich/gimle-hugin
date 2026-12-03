@@ -98,7 +98,9 @@ def fixture_package_digest() -> str:
     from taskvalet.swarm_host.fixture_services import fixture_cancel
     from taskvalet.swarm_host.inventory import Inventory
     from taskvalet.swarm_host.linux import cleanup
+    from taskvalet.swarm_host.native_bootstrap import NativeService
     from taskvalet.swarm_host.native_frontend import NativeFrontend
+    from taskvalet.swarm_host.native_tools import HTTPTools
     from taskvalet.swarm_member import MemberTools
 
     sources += [
@@ -111,6 +113,8 @@ def fixture_package_digest() -> str:
             MemberBroker,
             Inventory,
             NativeFrontend,
+            NativeService,
+            HTTPTools,
             cleanup,
             fixture_cancel,
         )

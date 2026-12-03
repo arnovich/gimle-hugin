@@ -41,6 +41,16 @@ class RecordedTools:
         return self.provider.definitions()
 
     def invoke_result(self, name: str, arguments: dict) -> dict:
+        """Record a new invocation through the existing native provider."""
+        return self._invoke(name, arguments)
+
+    def invoke_with_id(self, identity: str, name: str, arguments: dict) -> dict:
+        """Retain an HTTP tool invocation's exact durable broker request ID."""
+        return self._invoke(name, arguments, identity=identity)
+
+    def _invoke(
+        self, name: str, arguments: dict, *, identity: str | None = None
+    ) -> dict:
         """Preserve actual errors and record evidence only after native commit."""
         with self.lock:
             if len(self.calls) >= 16:
@@ -60,7 +70,11 @@ class RecordedTools:
                     "is_error": True,
                     "content": {"error": "fixture_submission_bound"},
                 }
-            result = self.provider.invoke_result(name, arguments)
+            result = (
+                self.provider.invoke_result(name, arguments)
+                if identity is None
+                else self.provider.invoke_with_id(identity, name, arguments)
+            )
             self.calls.append(
                 {
                     "name": name,

@@ -82,3 +82,29 @@ a prior candidate. All 189 relay/native cases pass; the full Hugin project passe
 Dependencies in the isolated environment are an existing pinned snapshot, not
 a fresh registry resolution. These results validate preparation only; all twelve
 real-host qualification cases remain pending.
+
+## Local tools and bootstrap increment
+
+The managed native fixture now supplies only distinct loopback model/tool
+capabilities to each native engine. Tool calls cross Taskvalet's bounded HTTP
+frontend and authenticated Unix broker route, retaining original actors, claims,
+journals, UUID receipts, submission limits and selection authority. Hugin uses
+the HTTP tool provider through its existing binder. The coding MCP helper records
+an invocation intent before dispatch and refuses restart after unknown delivery;
+its completed trace also retains the original request UUID. Nested tool feedback
+is checked by value, allowing only JSON object-order changes introduced by IPC.
+
+A component test attaches Taskvalet's `native_bootstrap` to the real private model
+codec and metered relay, then runs the actual Hugin Session and SDK through it.
+It exercises both the context manager and exact service command, including a
+credential-free startup receipt and SIGTERM shutdown. Its host witness is
+synthetic and explicitly does not stand for an independent guardian. The full
+five-member managed test uses the same model/tool frontend with actual Hugin and
+the pinned coding CLI. Deterministic models/checkers produce all replies; no
+upstream model key or model spend is needed.
+
+This completes local tool/bootstrap component wiring, not a Linux installation.
+The next step remains inventoried service-pair startup, fresh independent
+supervision, prepared separate root filesystems and the full zero-spend Linux
+systemd matrix. Candidate declarations and the existing qualified notebook
+profile are not relaxed by these tests.
