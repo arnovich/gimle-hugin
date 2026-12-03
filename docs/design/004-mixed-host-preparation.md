@@ -108,3 +108,10 @@ The next step remains inventoried service-pair startup, fresh independent
 supervision, prepared separate root filesystems and the full zero-spend Linux
 systemd matrix. Candidate declarations and the existing qualified notebook
 profile are not relaxed by these tests.
+
+Split-worker preparation now requires a separate `glitnir_core_wheel` alongside
+`glitnir_worker_wheel` (the companion). The fixture leaves both missing until
+actual operator-pinned artifacts are supplied. Taskvalet's explicit installed
+split verifier checks both trees and the runtime's existing combined checker
+identity; its report still grants no launch or Linux qualification. Saved trial
+checker IDs and the qualified notebook policy remain unchanged.
