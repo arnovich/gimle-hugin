@@ -115,3 +115,13 @@ actual operator-pinned artifacts are supplied. Taskvalet's explicit installed
 split verifier checks both trees and the runtime's existing combined checker
 identity; its report still grants no launch or Linux qualification. Saved trial
 checker IDs and the qualified notebook policy remain unchanged.
+
+The compiler accepts explicit `glitnir_core_wheel` and `glitnir_worker_wheel`
+inputs alongside the Hugin and Taskvalet wheels. It records their actual bytes;
+it does not fabricate a missing worker or treat wheel integrity as installation.
+Taskvalet's cold-process `prepare_linux_services` then joins those candidate pins
+to the actual installed split verifier and original compute checker bindings,
+producing a private manifest and per-member policy records. These preparation
+records preserve original identities and limits. Native runtime commands,
+root-filesystem safety and independent supervision remain pending; preparation
+does not start services or grant launch authority.

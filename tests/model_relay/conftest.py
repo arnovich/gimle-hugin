@@ -464,3 +464,16 @@ def native_service_host(request, tmp_path):
             process.stderr.close()
 
     return serve
+
+
+@pytest.fixture
+def split_candidate_inputs(candidate_inputs, tmp_path):
+    """Use explicit inert worker-wheel bytes; integrity is not installation evidence."""
+    result = dict(candidate_inputs)
+    for role in ("glitnir_core_wheel", "glitnir_worker_wheel"):
+        path = tmp_path / (role + ".whl")
+        path.write_bytes(
+            ("Synthetic wheel input only: " + role + "\n").encode()
+        )
+        result[role] = path
+    return result
