@@ -1,0 +1,84 @@
+# Task004: mixed Linux host preparation
+
+This slice prepares a separate Taskvalet-owned qualification candidate. It does
+not implement a production host profile, install anything on Causa, run a model
+or launch another campaign. The earlier native workflow and managed-control
+conformance remain the baseline; no Task004 acceptance is inferred.
+
+## Ownership and prepared inputs
+
+Taskvalet owns `MixedHostCandidate`, artifact inspection and the mandatory Linux
+case matrix. Hugin adds only a fixture compiler connecting the tested workflow's
+complete original `RunSpec` to that contract. It does not create another
+dispatcher, claim store, host registry or meter. No live task identities or
+claims are issued. The package uses the original actors, assignments, compute
+targets and limits from its isolated fixture input, not a reconstruction that
+substitutes identities or restarts a canonical lifetime.
+
+The contract describes two mixed teams and a separate reviewer. It accepts only
+the existing synthetic model contract, an explicit Linux platform and the
+SSH/Hetzner hosting direction. The latter is a target, not evidence that the
+Lean compute backend can already host native agent sessions.
+
+The compiler pins available Hugin/Taskvalet wheels, installed presets and the
+coding-agent skill. It also pins the existing Unix client and Linux policy
+template as **supporting source**, which cannot satisfy the complete adapter or
+confinement-policy slots. Linux coding binary, Glitnir worker wheel, mixed model
+adapter, member policy and Linux qualification driver remain missing. It never
+fabricates those artifacts. Repeating preparation in an existing output
+directory fails rather than healing changed or missing inputs.
+
+Inspection is read-only. Complete file hashes alone cannot establish wheel
+contents, ABI, installed origins or runtime behavior. The candidate digest binds
+the declaration and required cases, and is distinct from the original run
+digest. It is not approval, a signature or qualification evidence. Inspection
+always returns `launch_allowed: false`, `production_qualified: false`, and every
+real-host test pending.
+
+## Concrete Linux gap and proposed topology
+
+The existing generic member policy permits AF_UNIX only. The native Hugin SDK
+and coding CLI were tested using HTTP compatibility endpoints. The custom
+notebook model loop is not a native coding CLI qualification. Those facts rule
+out treating the existing Linux member policy as a ready mixed-runtime policy.
+
+The proposed topology gives each member a private loopback network namespace
+containing its native runtime and a trusted compatibility frontend. They have
+different UIDs and filesystem views. Only the frontend receives the narrow
+host Unix capability and retains the relay's expected peer identity; the
+native runtime receives only its own model/tool HTTP capabilities. Host model
+egress stays in the admitted, metered relay. No original journals or upstream
+provider keys enter native members or compatibility frontends.
+
+This is a proposal requiring implementation and kernel tests. Namespace joining,
+UID separation, mounts, scratch limits and capability delivery must all be
+explicit. The existing three-coding-member notebook profile stays unchanged.
+Frontend and worker units must be inventoried separately, with the independent
+guardian active before either can start. Recovery uses the one authoritative
+host registry, original clock/deadlines, budget and exact owned worker receipts.
+
+## Qualification matrix and next gate
+
+Twelve real-host cases remain pending: installation pins, guardian-first startup,
+native handoff, isolation, atomic claim commit, controller loss, deadlines and
+descendants, uncertain usage, tool/job replay, worker exit, same-host recovery,
+and post-exit evidence. The matrix cannot be weakened through the candidate.
+Passing synthetic queue termination does not substitute for worker-exit proof.
+
+The local Docker fixture has already passed eleven codec tests and Linux
+peer-UID/socket-policy smoke checks. It has no systemd manager or writable
+cgroups, so it cannot qualify guardian cleanup. Next implement the Taskvalet-owned
+Linux adapter and mixed policy, then rehearse the exact package on a disposable
+systemd host with deterministic providers and no real model credentials.
+
+## Preparation validation
+
+The seven package tests pass both against the source contract and outside both
+checkouts with non-editable wheels and actual local wheel inputs. They verify
+exact ledger-byte preservation, complete skill references and raw preset bytes,
+original spec/binding consistency, bounded input reads and refusal to overwrite
+a prior candidate. All 189 relay/native cases pass; the full Hugin project passes
+2,036 tests with 65 capability or opt-in skips. All eight repository hooks pass.
+Dependencies in the isolated environment are an existing pinned snapshot, not
+a fresh registry resolution. These results validate preparation only; all twelve
+real-host qualification cases remain pending.
