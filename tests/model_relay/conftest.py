@@ -16,6 +16,15 @@ def coordination_trial(tmp_path):
 
 
 @pytest.fixture
+def managed_trial(coordination_trial):
+    """Prepare a real host ledger without admitting accounting or starting members."""
+    from .managed_coordination import ManagedCoordination
+
+    with ManagedCoordination(coordination_trial) as managed:
+        yield managed
+
+
+@pytest.fixture
 def relay_examples() -> dict:
     """Load the explicitly synthetic protocol examples."""
     path = Path(__file__).parent / "fixtures" / "conversations.json"

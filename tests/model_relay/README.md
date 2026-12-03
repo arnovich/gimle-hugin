@@ -209,3 +209,23 @@ See [native coordination scope and results](../../docs/design/004-native-coordin
 for the CLI schema projection, controlled stop behavior, installed-dependency
 snapshot boundary and remaining production gates. These are prescribed model
 responses and synthetic checker reports; no real provider or Lean kernel runs.
+
+## Managed preparation, admission and cleanup
+
+`test_managed_coordination.py` runs the same native workflow through the generic
+Taskvalet host lifecycle and `MemberBroker`. It tests inert preparation, artifact
+and claim drift, persistent tool/job limits, exact receipt replay, uncertain
+recovery and owned resource/job cleanup. It requires the companion from
+Taskvalet main `34dec728`; the narrower production notebook profile is unchanged.
+
+```sh
+TASK004_NATIVE_TRANSPORT=1 TMPDIR=/private/tmp PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+  python -m pytest tests/model_relay/test_managed_coordination.py \
+  --confcutdir=tests/model_relay -q
+```
+
+The managed resource backend is explicitly a local fixture. Unknown handles or
+failed teardown remain incomplete; no process adoption or automatic restart is
+implemented. Linux isolation, independent guardian recovery and live worker-exit
+receipts remain outside this qualification. See the managed-control section of
+the native coordination design for the exact boundary.

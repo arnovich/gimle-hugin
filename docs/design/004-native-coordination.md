@@ -89,3 +89,46 @@ reported for this slice. Native model replies, checker results and selection are
 prescribed; no reasoning quality, mathematical truth or adaptive team evolution
 is demonstrated. Task004 remains unaccepted. Live task publication is pending
 credential renewal; the durable production identity and journal are unchanged.
+
+## Managed-control integration
+
+The next offline slice composes this exact native workflow with the generic
+managed-runner controls from Taskvalet main `34dec728`. Preparation and status
+use `HostRuns` without starting accounting or members. Admission checks frozen
+runtime bytes, the pinned CLI and all five original assignment bindings before
+calling **rehearsal-only** admission. Every native tool invocation then uses
+`MemberBroker`, retaining Taskvalet's persistent request receipts, tool limits,
+two-job ceiling and exact compute target. Original journal identities and the
+server's assignment guard remain authoritative at native commit.
+
+The fixture records resource intent in the runner's `Inventory` before binding
+listeners or creating a separately grouped coding child. Actual local context
+managers and child handles form an explicit fixture backend for the existing
+runner cleanup function. Cleanup fences accounting first, attempts every exact
+resource, and uses Taskvalet's existing `fixture_cancel` checks for synthetic
+jobs. Missing handles, failed starts and failed teardown stay incomplete; no
+prefix-based killing, PID adoption or silent resource restart is supported.
+Recovery reopens the original ledger, preserves exposure and deadlines, and
+fences uncertain model usage without retrying it. Cleanup receipts are saved
+even when the workflow fails.
+
+This is executable integration conformance in `tests/model_relay`, not a new
+Hugin scheduler or production host profile. Taskvalet's newer notebook profile
+deliberately admits three qualified coding members; its root-owned Linux
+installation, qualified model, guardian and worker requirements stay intact.
+That profile is not loosened to admit this five-member mixed fixture. Hugin
+continues in the trusted test host; the fixture backend cannot prove independent
+guardian recovery or Linux process isolation. Its cleanup callbacks have local
+teardown bounds and report overruns, but are not independently preempted.
+Synthetic queue termination is not a production worker-exit receipt. A qualified
+mixed-runtime host profile remains a later integration step.
+
+Final validation for this slice: all 182 relay/native cases pass, including 21
+managed-control cases; the full project passes 2,029 tests with 65 capability or
+opt-in skips. The 21 managed cases also pass outside both checkouts using
+non-editable runtime wheels and the existing pinned dependency snapshot. All
+eight repository hooks pass. The three-role review found and resolved exited
+leader cleanup and prepared-artifact reconstruction bugs. Native fixture
+accounting closes with 24 settled calls, 120 synthetic micro-USD exposure and no
+unsettled usage; actual model spend remains zero. Task004 is not accepted by
+this result, and no deployment or live campaign was performed.

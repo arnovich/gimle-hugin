@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 from pathlib import Path
+from typing import Callable
 from urllib.parse import urlparse
 
 from .check_cli_configuration import BINARY, CONTROL_PYTHON, PIN, policy
@@ -90,6 +91,7 @@ def run_codex(
     token: str = "fixture-only-not-a-provider-key",
     tool_service: dict | None = None,
     denied_paths: tuple[Path, ...] = (),
+    launcher: Callable = subprocess.Popen,
 ) -> dict:
     """Execute only against the fake localhost endpoint, with a hard deadline."""
     if hashlib.sha256(BINARY.read_bytes()).hexdigest() != PIN:
@@ -221,7 +223,7 @@ def run_codex(
             + ". Do not use shell or any other tool.",
         ]
     )
-    process = subprocess.Popen(
+    process = launcher(
         ["/usr/bin/sandbox-exec", "-p", rules, *args],
         cwd=directory,
         env={

@@ -76,6 +76,7 @@ def fixture_package_digest() -> str:
             "unix_relay.py",
             "coordination.py",
             "coordination_native.py",
+            "managed_coordination.py",
         ]
     ]
     from gimle.hugin.agent.session import Session
@@ -93,6 +94,10 @@ def fixture_package_digest() -> str:
     ]
     from taskvalet.swarm_bridges import CodingAgentBridge, bind_hugin_member
     from taskvalet.swarm_conformance import _Fixture
+    from taskvalet.swarm_host.broker import MemberBroker
+    from taskvalet.swarm_host.fixture_services import fixture_cancel
+    from taskvalet.swarm_host.inventory import Inventory
+    from taskvalet.swarm_host.linux import cleanup
     from taskvalet.swarm_member import MemberTools
 
     sources += [
@@ -102,6 +107,10 @@ def fixture_package_digest() -> str:
             bind_hugin_member,
             _Fixture,
             MemberTools,
+            MemberBroker,
+            Inventory,
+            cleanup,
+            fixture_cancel,
         )
     ]
     pins = {

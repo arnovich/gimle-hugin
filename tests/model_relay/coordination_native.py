@@ -175,7 +175,9 @@ class CoordinationProvider(FakeProvider):
         return json.loads(raw)
 
 
-def make_budget(trial: CoordinationTrial) -> SimpleNamespace:
+def make_budget(
+    trial: CoordinationTrial, *, prepare_only: bool = False
+) -> SimpleNamespace:
     """Bind five actual fixture claims to one canonical synthetic-only ledger."""
 
     def clock() -> ClockReading:
@@ -207,6 +209,9 @@ def make_budget(trial: CoordinationTrial) -> SimpleNamespace:
                 "max_jobs": 2 if preset == "researcher" else 0,
                 "job_seconds": 60,
                 "job_memory_mib": 4096,
+                "compute_binding": trial.fixture.binding.model_dump(
+                    mode="json"
+                ),
             }
         )
     spec = RunSpec.model_validate_json(
@@ -224,7 +229,8 @@ def make_budget(trial: CoordinationTrial) -> SimpleNamespace:
     )
     host = HostRuns(trial.root / "canonical-host", clock=clock)
     ledger = host.prepare(spec)
-    host.submit(spec.run_id, rehearsal=True)
+    if not prepare_only:
+        host.submit(spec.run_id, rehearsal=True)
     trial.stack.callback(ledger.cancel)
     return SimpleNamespace(
         host=host,
@@ -238,11 +244,15 @@ def make_budget(trial: CoordinationTrial) -> SimpleNamespace:
 class ToolService:
     """Bounded scoped coding-host service; raw Taskvalet state never crosses it."""
 
-    def __init__(self, provider: RecordedTools) -> None:
+    def __init__(
+        self, provider: RecordedTools, *, definitions: list[dict] | None = None
+    ) -> None:
         """Keep the real CodingAgentBridge in the trusted fixture host."""
         self.bridge = CodingAgentBridge(provider)
         self.token = uuid4().hex + uuid4().hex
-        self.definitions = copy.deepcopy(provider.definitions())
+        self.definitions = copy.deepcopy(
+            provider.definitions() if definitions is None else definitions
+        )
 
     def __enter__(self) -> ToolService:
         """Start one localhost fixture listener with no forwarding facility."""
@@ -515,14 +525,22 @@ def review_stop_output(
         return False
 
 
-def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
+def run_native_trial(
+    trial: CoordinationTrial, workspace: Path, *, management: Any = None
+) -> dict:
     """Compose existing ledger, Unix transport, native loops and guarded authority."""
     from taskvalet.swarm_member import AssignmentBinding
 
     from .codex_fixture import run_codex
 
     workspace.mkdir(mode=0o700)
-    budget = make_budget(trial)
+    if management is None:
+        budget = make_budget(trial)
+    else:
+        if management.trial is not trial:
+            raise ValueError("Managed lifetime belongs to another trial")
+        management.admit()
+        budget = management.budget
     runs, observations = {}, []
     refused = []
 
@@ -538,13 +556,24 @@ def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
             refused.append(role)
         return valid
 
+    def own(label: str, factory: Any) -> Any:
+        """Use recorded managed ownership only when explicitly selected."""
+        return (
+            management.own(label, factory)
+            if management is not None
+            else factory()
+        )
+
     for role, (runtime, _) in trial.roles.items():
-        with CoordinationProvider(trial, role) as upstream:
+        with own(
+            role + "-provider", lambda: CoordinationProvider(trial, role)
+        ) as upstream:
             core = MeteredGateway(budget, upstream, claim_check=claim_check)
-            with UnixRelay(core) as relay:
+            with own(role + "-relay", lambda: UnixRelay(core)) as relay:
                 dialect = "hugin" if runtime == "hugin" else "codex"
-                with MemberFrontend(
-                    relay.client(role), dialect=dialect
+                with own(
+                    role + "-frontend",
+                    lambda: MemberFrontend(relay.client(role), dialect=dialect),
                 ) as frontend:
                     directory = workspace / role
                     if runtime == "hugin":
@@ -557,7 +586,20 @@ def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
                         )
                     else:
                         directory.mkdir(mode=0o700)
-                        with ToolService(trial.members[role]) as tools:
+                        # Broker discovery acquires the native control lease.
+                        # Resolve it before managed resource startup takes it.
+                        definitions = trial.members[role].definitions()
+                        with own(
+                            role + "-tools",
+                            lambda: ToolService(
+                                trial.members[role], definitions=definitions
+                            ),
+                        ) as tools:
+                            launch = (
+                                {"launcher": management.launch}
+                                if management is not None
+                                else {}
+                            )
                             native = run_codex(
                                 directory,
                                 frontend.endpoint(),
@@ -565,6 +607,7 @@ def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
                                 token=frontend.token,
                                 tool_service=tools.descriptor(),
                                 denied_paths=(trial.root,),
+                                **launch,
                             )
                         # The CLI may ask for a closing model turn after the
                         # result tool commits Review. Refuse it before reserving.
@@ -597,7 +640,11 @@ def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
     report = trial.report()
     # All native children and local channels have stopped. Seal accounting too;
     # this ledger operation claims no process or compute-job cleanup.
-    budget.ledger.cancel()
+    managed_cleanup = management.cancel() if management is not None else None
+    if management is None:
+        budget.ledger.cancel()
+    else:
+        assert managed_cleanup["complete"], managed_cleanup
     snapshot = budget.host.open(budget.spec.run_id).snapshot()
     assert snapshot["calls"] == sum(r["calls"] for r in runs.values())
     assert snapshot["exposure_micro_usd"] == snapshot["calls"] * 5
@@ -615,6 +662,8 @@ def run_native_trial(trial: CoordinationTrial, workspace: Path) -> dict:
             "coding_execution": "pinned CLI child with exact local model/tool ports",
         }
     )
+    if managed_cleanup is not None:
+        report["managed_cleanup"] = managed_cleanup
     (trial.root / "native-result.json").write_text(
         json.dumps(report, indent=2) + "\n"
     )
