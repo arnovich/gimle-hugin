@@ -477,3 +477,141 @@ def split_candidate_inputs(candidate_inputs, tmp_path):
         )
         result[role] = path
     return result
+
+
+@pytest.fixture
+def native_runtime_member(tmp_path, monkeypatch):
+    """Run the reusable entry with synthetic capabilities; Mac sandbox is not Linux proof."""
+    import json
+    import subprocess
+    import sys
+    from contextlib import ExitStack
+    from pathlib import Path
+
+    from .check_cli_configuration import BINARY, policy
+
+    def run(config, workspace, port):
+        from taskvalet.swarm_host.native_runtime import run_coding, run_hugin
+
+        if config.member.runtime == "hugin":
+            return run_hugin(config, workspace)
+        credentials = tmp_path / "runtime-credentials"
+        credentials.mkdir(mode=0o700)
+        path = credentials / "member.json"
+        path.write_text(config.model_dump_json())
+        path.chmod(0o600)
+        original = subprocess.Popen
+        rules = policy(BINARY).replace("(deny process-fork)", "")
+        # Permit only this interpreter/environment, including its uv installation alias.
+        roots = {
+            Path(sys.prefix),
+            Path(sys.base_prefix),
+            Path(sys._base_executable).parent.parent,
+        }
+        roots |= {p.resolve() for p in roots}
+        for path in roots:
+            rules += (
+                " (allow file-read* file-test-existence (subpath "
+                + json.dumps(str(path))
+                + "))"
+            )
+            for parent in path.parents:
+                rules += (
+                    " (allow file-read-metadata file-test-existence (literal "
+                    + json.dumps(str(parent))
+                    + "))"
+                )
+        for path in {Path(sys.executable), Path(sys.executable).resolve()}:
+            rules += (
+                " (allow process-exec (literal " + json.dumps(str(path)) + "))"
+            )
+        rules += (
+            " (allow file-write* (subpath " + json.dumps(str(workspace)) + "))"
+        )
+        rules += f' (allow network-outbound (remote ip "localhost:{port}"))'
+        from taskvalet.swarm_host.native_runtime import entry_command
+
+        requests = [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2024-11-05"},
+            },
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        ]
+        # Prove this exact helper can start and discover granted tools before any model request.
+        probe = subprocess.run(
+            [
+                "/usr/bin/sandbox-exec",
+                "-p",
+                rules,
+                *entry_command(
+                    sys.executable, config.site_packages, "native_mcp"
+                ),
+            ],
+            input="".join(json.dumps(r) + "\n" for r in requests),
+            text=True,
+            capture_output=True,
+            timeout=10,
+            cwd=workspace,
+            env={
+                "PATH": "/usr/bin:/bin",
+                "CREDENTIALS_DIRECTORY": str(credentials),
+                "TASKVALET_RUNTIME_WORKSPACE": str(workspace),
+            },
+        )
+        assert probe.returncode == 0, probe.stderr[-2000:]
+        results = [json.loads(line) for line in probe.stdout.splitlines()]
+        assert any(r.get("id") == 2 and r["result"]["tools"] for r in results)
+        with ExitStack() as capture, monkeypatch.context() as patch:
+            output = capture.enter_context(
+                (workspace / "native-output.log").open("wb")
+            )
+            errors = capture.enter_context(
+                (workspace / "native-errors.log").open("wb")
+            )
+            (workspace / "native-output.log").chmod(0o600)
+            (workspace / "native-errors.log").chmod(0o600)
+
+            def launcher(arguments, **kwargs):
+                assert arguments[0] == str(BINARY)
+                kwargs.update(stdout=output, stderr=errors)
+                return original(
+                    ["/usr/bin/sandbox-exec", "-p", rules, *arguments], **kwargs
+                )
+
+            patch.setattr(subprocess, "Popen", launcher)
+            return run_coding(config, workspace, credentials)
+
+    return run
+
+
+@pytest.fixture
+def native_request_capture(tmp_path, monkeypatch):
+    """Keep bounded synthetic bodies only, with no headers, keys or live provider."""
+    import json
+
+    def capture(provider):
+        validate = provider.validate
+
+        def observe(body, turn):
+            raw = json.dumps(body).encode()
+            assert len(raw) <= 1000000
+            path = tmp_path / (
+                "synthetic-native-request-" + str(turn) + ".json"
+            )
+            path.write_bytes(raw)
+            path.chmod(0o600)
+            try:
+                return validate(body, turn)
+            except Exception as error:
+                status = tmp_path / "synthetic-provider-error.txt"
+                status.write_text(type(error).__name__ + ": " + str(error))
+                status.chmod(0o600)
+                raise
+
+        monkeypatch.setattr(provider, "validate", observe)
+
+    return capture

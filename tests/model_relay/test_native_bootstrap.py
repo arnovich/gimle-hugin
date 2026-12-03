@@ -9,13 +9,22 @@ from uuid import uuid4
 
 import pytest
 
-pytest.importorskip("taskvalet")
+taskvalet = pytest.importorskip("taskvalet")
 
 
+@pytest.mark.parametrize("runtime_entry", ["fixture", "reusable", "coding"])
 def test_bootstrap_runs_native_hugin_over_private_model_and_tool_channels(
-    managed_trial, tmp_path, native_service_host
+    managed_trial,
+    tmp_path,
+    native_service_host,
+    runtime_entry,
+    native_runtime_member,
+    native_request_capture,
 ):
     """Four actual SDK/model turns retain host accounting and original authorship."""
+    import os
+    import sys
+
     from taskvalet.swarm_host.broker import MemberBroker
     from taskvalet.swarm_host.ipc import Endpoint
     from taskvalet.swarm_host.native_bootstrap import ServiceConfig
@@ -25,10 +34,16 @@ def test_bootstrap_runs_native_hugin_over_private_model_and_tool_channels(
     from .metered_gateway import MeteredGateway
     from .unix_relay import UnixRelay
 
+    if runtime_entry == "coding" and (
+        sys.platform != "darwin"
+        or os.environ.get("TASK004_NATIVE_TRANSPORT") != "1"
+    ):
+        pytest.skip("Explicit installed native coding fixture opt-in required")
     trial, budget = managed_trial.trial, managed_trial.budget
     managed_trial.admit()
-    role = "a_hugin"
+    role = "b_coding" if runtime_entry == "coding" else "a_hugin"
     with CoordinationProvider(trial, role) as upstream:
+        native_request_capture(upstream)
         core = MeteredGateway(budget, upstream)
         with UnixRelay(core) as relay:
             # This callback is a deterministic component witness, deliberately
@@ -69,20 +84,71 @@ def test_bootstrap_runs_native_hugin_over_private_model_and_tool_channels(
                     secrets.token_urlsafe(32),
                 )
                 with native_service_host(config) as frontend:
-                    result = run_hugin(
-                        trial,
-                        role,
-                        frontend.endpoint(),
-                        config.model_token,
-                        tmp_path / "hugin-service",
-                        tools=HTTPTools(frontend.tools_url, config.tool_token),
-                    )
-                    assert result["calls"] == 4
+                    if runtime_entry == "fixture":
+                        result = run_hugin(
+                            trial,
+                            role,
+                            frontend.endpoint(),
+                            config.model_token,
+                            tmp_path / "hugin-service",
+                            tools=HTTPTools(
+                                frontend.tools_url, config.tool_token
+                            ),
+                        )
+                    else:
+                        from pathlib import Path
+
+                        from taskvalet.swarm_host.native_runtime import (
+                            RuntimeConfig,
+                        )
+
+                        workspace = tmp_path / "reusable-member"
+                        workspace.mkdir(mode=0o700)
+                        from .check_cli_configuration import BINARY, PIN
+
+                        member = next(
+                            m for m in budget.spec.members if m.name == role
+                        )
+                        runtime = RuntimeConfig(
+                            member=member,
+                            spec_sha256=budget.spec.digest,
+                            deadline=budget.ledger.snapshot()[
+                                "work_monotonic_deadline"
+                            ],
+                            model_url=frontend.endpoint().base_url,
+                            tool_url=frontend.tools_url,
+                            model_token=config.model_token,
+                            tool_token=config.tool_token,
+                            site_packages=str(
+                                Path(taskvalet.__file__).parent.parent
+                            ),
+                            **(
+                                {
+                                    "coding_binary": str(BINARY),
+                                    "coding_sha256": PIN,
+                                }
+                                if runtime_entry == "coding"
+                                else {}
+                            ),
+                        )
+                        result = native_runtime_member(
+                            runtime,
+                            workspace,
+                            frontend.endpoint().server.server_port,
+                        )
+                        assert result["review_observed"]
+                        assert len(list(workspace.glob("receipt-*.json"))) == 4
+                        assert not (workspace / "pending-tool.json").exists()
+                    if runtime_entry != "coding":
+                        assert result["calls"] == 4
                     relay.wait_for_acks(4)
                 assert not upstream.errors
-    assert budget.ledger.snapshot()["calls"] == 4
-    assert budget.ledger.snapshot()["exposure_micro_usd"] == 20
-    assert budget.ledger.snapshot()["unsettled_calls"] == 0
+    status = budget.ledger.snapshot()
+    # Codex may finish its terminal summary before the supervisor observes Review.
+    # Count that real metered turn; no call or budget limit is reset or widened.
+    assert status["calls"] in ({4, 5} if runtime_entry == "coding" else {4})
+    assert status["exposure_micro_usd"] == 5 * status["calls"]
+    assert status["unsettled_calls"] == 0
     assert (
         trial.fixture.service.detail(trial.fixture.project, trial.tasks[role])[
             "stage"

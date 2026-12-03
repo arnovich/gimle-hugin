@@ -54,3 +54,13 @@ Hugin's optional `Tool.input_schema` preserves a complete object JSON schema
 through serialization and all supported provider adapters. It cannot be combined
 with legacy parameters or `include_reason`, and `stack`/`branch` are reserved.
 The implementation/provider remains responsible for runtime argument validation.
+
+For a managed native runtime, `integrations.bounded_member.run_taskvalet_member`
+composes the same binding with a native `Session`. Supply an explicit completion
+callable, environment, scoped provider, model, instructions, assignment task,
+call limit and original absolute monotonic deadline. It disables built-in agents
+and ambient model routing, stops after a successful scoped Review request, and
+refuses further reasoning after an uncertain tool delivery. A local completion
+observation is not server acceptance. The external host must independently check
+Taskvalet state, meter model calls, enforce isolation and clean up jobs/processes.
+The function does not install a runtime, start a host or acquire credentials.
