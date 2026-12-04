@@ -191,7 +191,7 @@ class LinuxNativeController:
             run_id=trial.root.parent.parent.name,
             budget_micro_usd=2_000_000,
             prepared_roots=prepared,
-            work_seconds=10 if scenario == "deadline" else 300,
+            work_seconds=30 if scenario == "deadline" else 300,
             cleanup_seconds=60 if scenario == "deadline" else 360,
         )
         self.linux = LinuxHost(self.budget.ledger)
