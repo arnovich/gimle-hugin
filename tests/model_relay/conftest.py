@@ -1019,3 +1019,50 @@ def mixed_ssh_profile(managed_trial, ssh_binding_case):
     import json
 
     return MixedSSHProfile.model_validate_json(json.dumps(document))
+
+
+@pytest.fixture
+def shared_driver_context(mixed_ssh_profile, tmp_path):
+    """Schema-only original context; authenticated API admission is tested separately."""
+    from taskvalet.pool_models import MixedPoolProfile
+    from taskvalet.swarm_host.inventory import digest
+
+    origin = mixed_ssh_profile
+    catalog = MixedPoolProfile(
+        kind="mixed-swarm/v1",
+        mode="offline-rehearsal/v1",
+        name="fixture",
+        project=origin.spec.members[0].binding.project,
+        mapping_sha256="e" * 64,
+        preparation_sha256=origin.preparation_sha256,
+        candidate_sha256=origin.candidate_sha256,
+        run_spec_sha256=origin.spec.digest,
+        member_policies=origin.member_policies,
+        max_seconds=origin.spec.work_seconds,
+    )
+    directory = tmp_path / "driver"
+    directory.mkdir(mode=0o700)
+    value = {
+        "format": "taskvalet.mixed-driver-context/v1",
+        "execution_id": str(origin.execution.execution_id),
+        "project": catalog.project,
+        "origin": origin.model_dump(mode="json"),
+        "dispatch": {
+            "execution_id": str(origin.execution.execution_id),
+            "runner_id": str(origin.execution.ssh.runner_id),
+            "session_id": str(origin.execution.session.session_id),
+            "request_id": "55555555-5555-4555-8555-555555555555",
+            "profile_sha256": catalog.public()["sha256"],
+            "project": catalog.project,
+            "revision": 1,
+            "deadline": origin.lifetime.work_wall_deadline,
+        },
+        "services": origin.service_preparation_root,
+        "bundle": origin.bundle_root,
+        "directory": str(directory),
+        "work_wall_deadline": origin.lifetime.work_wall_deadline,
+        "work_monotonic_deadline": origin.lifetime.work_monotonic_deadline,
+        "units": catalog.unit_slots(),
+        "catalog": catalog.public(),
+    }
+    return {**value, "sha256": digest(value)}

@@ -112,10 +112,8 @@ class ManagedCoordination:
             raise RunRefused("Unknown prepared member")
         return BrokerProvider(self, role)
 
-    def admit(self) -> None:
-        """Validate frozen bytes and original claims before rehearsal admission."""
-        if self.status()["state"] != "prepared":
-            raise RunRefused("Prepared lifetime has already been used")
+    def _verify_preparation(self) -> None:
+        """Use the same frozen-artifact and original-claim checks for both entrances."""
         try:
             valid = (
                 fixture_package_digest() == self.budget.spec.package_sha256
@@ -137,6 +135,9 @@ class ManagedCoordination:
                 valid = False
             if not valid:
                 raise RunRefused("Prepared assignment claim changed")
+
+    def _attach_members(self) -> None:
+        """Attach exactly the original five journals, closing partial attachment."""
         # Attach all original journals before admitting accounting. A partial
         # attachment failure leaves no active work authority.
         try:
@@ -146,13 +147,47 @@ class ManagedCoordination:
                     self.trial.participants[role],
                     self.trial.fixture.binding,
                 )
-            self.budget.host.submit(self.budget.spec.run_id, rehearsal=True)
         except BaseException:
             for role in self.trial.roles:
                 self.broker.close(role)
             raise
         for role in self.trial.roles:
             self.trial.members[role].provider = self.provider(role)
+
+    def admit(self) -> None:
+        """Validate frozen bytes and original claims before rehearsal admission."""
+        if self.status()["state"] != "prepared":
+            raise RunRefused("Prepared lifetime has already been used")
+        self._verify_preparation()
+        try:
+            self._attach_members()
+            self.budget.host.submit(self.budget.spec.run_id, rehearsal=True)
+        except BaseException:
+            for role in self.trial.roles:
+                self.broker.close(role)
+            raise
+
+    def attach_shared(self, context: dict) -> None:
+        """Attach after the shared runner's one-shot admission, without renewing it."""
+        from taskvalet.mixed_runner import verify_driver_context
+
+        origin = verify_driver_context(context)
+        snapshot = self.status()
+        if (
+            origin.spec != self.budget.spec
+            or origin.host_state_root != str(self.budget.host.root)
+            or snapshot["state"] != "rehearsing"
+            or snapshot["calls"]
+            or any(
+                snapshot[k] != v
+                for k, v in origin.lifetime.model_dump().items()
+            )
+        ):
+            raise RunRefused(
+                "Shared native attachment differs from its original lifetime"
+            )
+        self._verify_preparation()
+        self._attach_members()
 
     def dispatch(self, role: str, request_id: str, body: dict) -> dict:
         """Apply native claim, job and tool limits at the existing broker commit."""

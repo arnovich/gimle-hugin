@@ -573,7 +573,11 @@ def review_stop_output(
 
 
 def run_native_trial(
-    trial: CoordinationTrial, workspace: Path, *, management: Any = None
+    trial: CoordinationTrial,
+    workspace: Path,
+    *,
+    management: Any = None,
+    shared_context: dict | None = None,
 ) -> dict:
     """Compose existing ledger, Unix transport, native loops and guarded authority."""
     from taskvalet.swarm_member import AssignmentBinding
@@ -586,7 +590,10 @@ def run_native_trial(
     else:
         if management.trial is not trial:
             raise ValueError("Managed lifetime belongs to another trial")
-        management.admit()
+        if shared_context is None:
+            management.admit()
+        else:
+            management.attach_shared(shared_context)
         budget = management.budget
     runs, observations = {}, []
     refused = []

@@ -49,7 +49,7 @@ def prepare_remote(
         ],
         "blockers": [
             "Approve the exact installed host/runner/configuration and boot/session incarnation",
-            "Add and qualify the mixed-agent runtime/profile through the existing Task048 lifecycle; a prepared Lean-worker profile is insufficient",
+            "Qualify the implemented mixed-agent runtime/profile through the existing Task048 lifecycle; a prepared Lean-worker profile is insufficient",
             "Run the full installed mixed-runtime and real-job cancellation/exit matrix through that admitted remote profile",
             "Qualify reboot/power-loss and unknown-lease recovery without second-host fallback or deadline resets",
         ],
