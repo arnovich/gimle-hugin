@@ -108,7 +108,7 @@ class TestRedaction:
             "ghp_abcdefghijklmnop",
             "AKIAABCDEFGH12345678",  # pragma: allowlist secret - synthetic redaction input
             "Bearer abcdefgh.ijklmnop",
-            "xoxb-1234-5678-abcdefgh",
+            "xoxb-1234-5678-abcdefgh",  # pragma: allowlist secret - synthetic redaction input
         ],
     )
     def test_credentials_are_masked(self, secret):

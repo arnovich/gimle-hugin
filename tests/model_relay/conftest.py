@@ -848,3 +848,139 @@ def linux_preparation_case(managed_trial, tmp_path, monkeypatch):
         ),
     )
     return SimpleNamespace(owner=owner, starts=starts)
+
+
+@pytest.fixture
+def worker_exit_evidence():
+    """Provide public synthetic receipt metadata for the evidence verifier."""
+    job = {"id": "fixture-job", "request": {"source_sha256": "a" * 64}}
+    binding = {"worker_id": "fixture-worker", "lease": "fixture-lease"}
+    group = "/sys/fs/cgroup/fixture/job-fixture-job"
+    return {
+        "job": job,
+        "binding": binding,
+        "group": group,
+        "receipt": {
+            **binding,
+            "receipt": {
+                "format": "glitnir.worker-exit/v1",
+                "method": "linux-cgroup-v2",
+                "job_id": job["id"],
+                "source_sha256": "a" * 64,
+                "cgroup": group,
+                "empty": True,
+            },
+        },
+        "group_empty": True,
+        "descendant_stopped": True,
+        "unrelated_alive": True,
+    }
+
+
+@pytest.fixture
+def worker_http_case(tmp_path):
+    """Use native authentication and leases on an isolated loopback API bridge."""
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import httpx
+    from taskvalet.compute import JobRequest
+    from taskvalet.swarm_conformance import _Fixture
+
+    from .worker_exit import LocalAPI
+
+    with ExitStack() as stack:
+        fixture = _Fixture(tmp_path, "exitwire", stack)
+        api = LocalAPI(fixture, stack)
+        credential = fixture.auth.issue(
+            None, [fixture.project], role="compute_worker"
+        )
+        client = stack.enter_context(
+            httpx.Client(
+                base_url=api.url,
+                headers={"Authorization": "Bearer " + credential["token"]},
+            )
+        )
+        worker = str(uuid4())
+        response = client.post(
+            fixture.prefix + "/compute/workers",
+            json={
+                "worker_id": worker,
+                "environment": fixture.binding.environment,
+                "checker_sha256": fixture.binding.checker_sha256,
+                "max_seconds": 60,
+                "max_memory_mb": 4096,
+            },
+        )
+        assert response.is_success
+        import hashlib
+
+        source = "theorem sample : True := by trivial\n"
+        job = fixture.queue.submit(
+            fixture.project,
+            "fixture-client",
+            JobRequest.model_validate(
+                {
+                    "request_id": str(uuid4()),
+                    "kind": "glitnir.check/v1",
+                    "environment": fixture.binding.environment,
+                    "checker_sha256": fixture.binding.checker_sha256,
+                    "context_sha256": fixture.binding.context_sha256,
+                    "source": source,
+                    "source_sha256": hashlib.sha256(
+                        source.encode()
+                    ).hexdigest(),
+                    "path": fixture.binding.path,
+                    "timeout_seconds": 60,
+                    "memory_mb": 4096,
+                }
+            ),
+        )
+        lease = client.post(
+            fixture.prefix + f"/compute/workers/{worker}/claim", json={}
+        ).json()["lease"]
+        yield SimpleNamespace(
+            api=api,
+            client=client,
+            route=fixture.prefix + f"/compute/jobs/{job['id']}/heartbeat",
+            body={"worker_id": worker, "lease": lease},
+        )
+
+
+@pytest.fixture
+def ssh_binding_case():
+    """Use explicit synthetic public SSH-binding pins, never a real destination."""
+    return (
+        {
+            "host_id": "1" * 64,
+            "runner_id": "11111111-1111-4111-8111-111111111111",
+            "config_sha256": "2" * 64,
+        },
+        {
+            "host_id": "3" * 64,
+            "runner_id": "22222222-2222-4222-8222-222222222222",
+            "config_sha256": "4" * 64,
+        },
+    )
+
+
+@pytest.fixture
+def corrupt_recovery_stack(managed_trial, tmp_path):
+    """Corrupt a copy of the real ledger and retain all teardown callbacks."""
+    import shutil
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    from taskvalet.swarm_run import RunLedger
+
+    directory = tmp_path / "corrupt-ledger"
+    shutil.copytree(managed_trial.budget.ledger._directory, directory)
+    ledger = RunLedger(directory)
+    observed = []
+    stack = ExitStack()
+    stack.callback(lambda: observed.append("remaining_teardown_completed"))
+    stack.callback(ledger.cancel)
+    with ledger._path.open("r+b") as stream:
+        stream.write(b"INVALID-SQLITE!!")
+    return SimpleNamespace(stack=stack, observed=observed, path=ledger._path)
