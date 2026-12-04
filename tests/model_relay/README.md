@@ -267,6 +267,13 @@ Diagnostic output includes only fixed exception types, code locations and numeri
 status/ownership metadata. Exception messages, arguments, frame locals, URLs and
 capabilities are omitted. Every scenario has a fresh synthetic authority namespace;
 live actors and assignments are untouched. Checker results are synthetic and
-provide no real Lean or Glitnir worker-exit evidence. The complete installed
-five-participant result remains pending, and reports keep launch and production
-qualification false.
+provide no real Lean or Glitnir worker-exit evidence. The installed results below cover the five-participant workflow and named
+faults; reports keep launch and production qualification false.
+
+The installed Linux normal workflow and its cancellation, controller-loss,
+settled-response-loss and native-work deadline cases have passed with zero model
+spend. The deadline case declares its cutoff before admission and repeats
+read-only knowledge requests on the exact claim; an earlier startup-only cutoff
+is retained as a failed case. See the latest installed conformance results in
+[the preparation plan](../../docs/design/004-mixed-host-preparation.md). Real
+Glitnir worker-exit and remote profile qualification remain separate gates.

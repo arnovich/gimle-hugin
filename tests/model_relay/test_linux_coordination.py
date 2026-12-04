@@ -302,3 +302,46 @@ def test_readiness_cli_routes_without_starting_services(
     monkeypatch.setattr(linux_native, "controller", run)
     linux_native.main()
     assert calls == [(kind, "readiness")]
+
+
+def test_deadline_model_repeats_read_only_work_on_its_exact_claim(
+    remote_trial_case, managed_trial
+):
+    """The native model must remain busy without completing or creating jobs."""
+    trial = managed_trial.trial
+    role = "a_hugin"
+    remote_trial_case.config.update(
+        scenario="deadline",
+        spec=managed_trial.budget.spec.model_dump(mode="json"),
+    )
+    for _ in range(3):
+        name, arguments = remote_trial_case.next_step(role)
+        assert name == "taskvalet_knowledge"
+        assert arguments == {"task": trial.tasks[role]}
+        result = trial.members[role].invoke_result(name, arguments)
+        assert not result["is_error"]
+    assert trial.fixture.synthetic_jobs == 0
+    assert not trial.findings
+    assert (
+        trial.fixture.service.detail(trial.fixture.project, trial.tasks[role])[
+            "stage"
+        ]
+        != "review"
+    )
+
+
+@pytest.mark.parametrize("fault_evidence_case", ["deadline"], indirect=True)
+def test_deadline_during_startup_cannot_count_as_active_model_stop(
+    fault_evidence_case,
+):
+    """A true cutoff receipt alone cannot establish an in-flight model test."""
+    from taskvalet.swarm_run import RunRefused
+
+    from .linux_native import validate_fault
+
+    case = fault_evidence_case
+    case.snapshot["calls"] = 0
+    with pytest.raises(RunRefused):
+        validate_fault(
+            "deadline", case.cleanup, case.snapshot, holding=case.holding
+        )

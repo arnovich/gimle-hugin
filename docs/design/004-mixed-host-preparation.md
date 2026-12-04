@@ -59,17 +59,18 @@ host registry, original clock/deadlines, budget and exact owned worker receipts.
 
 ## Qualification matrix and next gate
 
-Twelve real-host cases remain pending: installation pins, guardian-first startup,
+The full qualification matrix covers twelve real-host cases: installation pins, guardian-first startup,
 native handoff, isolation, atomic claim commit, controller loss, deadlines and
 descendants, uncertain usage, tool/job replay, worker exit, same-host recovery,
 and post-exit evidence. The matrix cannot be weakened through the candidate.
+The installed deterministic results below supply partial evidence for this matrix.
 Passing synthetic queue termination does not substitute for worker-exit proof.
 
 The local Docker fixture has already passed eleven codec tests and Linux
 peer-UID/socket-policy smoke checks. It has no systemd manager or writable
-cgroups, so it cannot qualify guardian cleanup. Next implement the Taskvalet-owned
-Linux adapter and mixed policy, then rehearse the exact package on a disposable
-systemd host with deterministic providers and no real model credentials.
+cgroups, so it cannot qualify guardian cleanup. The Taskvalet-owned Linux adapter and
+mixed policy therefore require a disposable systemd-host rehearsal with
+deterministic providers and no real model credentials, as recorded below.
 
 ## Preparation validation
 
@@ -80,8 +81,8 @@ original spec/binding consistency, bounded input reads and refusal to overwrite
 a prior candidate. All 189 relay/native cases pass; the full Hugin project passes
 2,036 tests with 65 capability or opt-in skips. All eight repository hooks pass.
 Dependencies in the isolated environment are an existing pinned snapshot, not
-a fresh registry resolution. These results validate preparation only; all twelve
-real-host qualification cases remain pending.
+a fresh registry resolution. That preparation increment did not qualify any of
+the twelve real-host cases; the latest installed results below add evidence.
 
 ## Local tools and bootstrap increment
 
@@ -122,9 +123,9 @@ it does not fabricate a missing worker or treat wheel integrity as installation.
 Taskvalet's cold-process `prepare_linux_services` then joins those candidate pins
 to the actual installed split verifier and original compute checker bindings,
 producing a private manifest and per-member policy records. These preparation
-records preserve original identities and limits. Native runtime commands,
-root-filesystem safety and independent supervision remain pending; preparation
-does not start services or grant launch authority.
+records preserve original identities and limits. Preparation alone does not establish native runtime commands, root-filesystem
+safety or independent supervision; those require the installed tests below.
+Preparation does not start services or grant launch authority.
 
 ### Native Linux rehearsal boundary
 
@@ -140,9 +141,44 @@ This is the installed-host conformance gate for the adapters, rather than a new
 agent architecture. Native Hugin and coding runtimes retain the same guarded
 member contract, presets and skills. Production dispatch and Task004 acceptance
 still require the remaining profile/hosting and real worker-exit evidence.
-The current Linux gate stopped on a credential-ownership incompatibility:
+The initial Linux attempts stopped on a credential-ownership incompatibility:
 systemd uses root ownership and a named service-user ACL. The shared Taskvalet
 reader now verifies that form, including its read-only mount and sole named-user
 ACL; the focused kernel check passed. A separate `readiness` scenario checks all
 five credential/tool bridges and namespace probes, then stops before native
-dispatch or model calls. The complete installed workflow remains pending.
+dispatch or model calls. The latest installed workflow results follow below.
+
+## Installed Linux conformance results (2026-12-04)
+
+The installed fixture runs the pinned Hugin Session and Codex CLI entry points
+inside separate protected root filesystems and private frontend/runtime network
+namespaces. A readiness-only run passed credential loading, tool discovery and
+all ten kernel/privacy checks for each of the five members, with zero native
+agent starts and zero model calls. All twelve owned readiness units stopped.
+The shared credential reader accepts systemd's read-only, root-owned credential
+only with its exact sole-service-user read ACL; extra readers remain refused.
+
+The complete native workflow passed with two mixed teams and a separate Hugin
+reviewer. All five assignments reached Review, checked synthetic evidence was
+reused across teams, only the selected follow-up became eligible and the fixture
+owner's queue stayed unchanged. Twenty-four fake model calls settled through the
+original shared ledger; actual provider spend was zero. Independent cleanup
+completed for all seventeen owned units and the two synthetic jobs.
+
+Cancellation, controller loss and settled-response loss passed their distinct
+injection checks. The first deadline case correctly failed qualification because
+its ten-second cutoff stopped frontend startup before native dispatch. Its
+receipt was preserved. The corrected case declares a thirty-second work cutoff
+before admission and retains the absolute sixty-second cleanup cutoff. The
+native agent repeats read-only knowledge requests on its exact claim until the
+cutoff; three model calls were observed, with one unfinished call retaining its
+full reservation. The guardian reported the original work deadline and complete
+cleanup. Neither case resets an existing lifetime or authorizes a restart.
+
+These are prescribed model responses and synthetic checker reports. They prove
+installed adapter and lifecycle conformance for these cases, not proof quality,
+a real Glitnir worker exit, arbitrary descendant-failure recovery or production
+admission. Remote hosting/profile qualification and the remaining acceptance
+matrix still require their own evidence. Launch and production qualification
+remain false. The final offline Hugin suite passed 2,071 tests with 68 capability
+or opt-in skips; all repository hooks passed.
