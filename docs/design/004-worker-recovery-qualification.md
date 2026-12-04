@@ -2,10 +2,10 @@
 
 This increment adds installed Linux tests and their portable regressions. The
 normal, cancellation and lost-exit worker cases passed in isolated delegated
-services. Independent recovery exposed a shared shutdown-budget bug; its reviewed
-correction still needs validation in the isolated runtime. These results grant no
-launch authority and do not change the qualified notebook profile or the
-previously saved five-member results.
+services. Independent recovery exposed a shared shutdown-budget bug. After its
+reviewed correction, all four installed emergency-stop cases passed. These
+results grant no launch authority and do not change the qualified notebook
+profile or the previously saved five-member results.
 
 ## Real worker exit
 
@@ -79,7 +79,7 @@ part of this preparation. The remote manifest always reports
 `qualification_ready: false`, `launch_allowed: false` and
 `production_qualified: false`.
 
-## Installed results and corrective gate (2026-12-04)
+## Installed results and correction (2026-12-04)
 
 All three real-worker cases passed with the unmodified pinned split worker and
 authenticated API. They independently observed an empty job cgroup, termination
@@ -103,9 +103,34 @@ command refusals when a unit has finished asynchronously, accepting only a fresh
 confirmed stopped state. It changes no configured grace period or execution
 lifetime. Four targeted regression cases and the existing shutdown/recovery
 checks pass, including failure when a live unit remains unconfirmed at cutoff.
-The correction is prepared side by side; production is unchanged. The corrected
-ledger-lock, damaged-ledger, torn-inventory and clock-read cases remain pending
-until that isolated runtime can be prepared and tested.
+The correction was installed side by side in the isolated test runtime;
+production is unchanged. All four corrected kernel cases passed:
+
+| Case | Resources stopped | Accounting reconciled | Overall cleanup complete |
+| --- | --- | --- | --- |
+| Ledger lock | Yes | No | No |
+| Damaged ledger | Yes | No | No |
+| Torn inventory | Yes | No | No |
+| Clock-read fault | Yes | No | No |
+
+Each case stopped all three owned services and the detached descendant while
+the unrelated control survived. The guardian fenced dispatch and retained its
+original specification and work/cleanup deadlines. Corrupt ledger bytes and
+the original backup were preserved; the torn inventory remained invalid. The
+clock fault affected only the guardian's private boot-ID copy. The actual host
+boot ID was unchanged. These are passing emergency-stop tests, not evidence of
+reconciled accounting or complete recovery.
+
+A final independent read-only check confirmed all 23 exact test units stopped
+with zero main/control PIDs. It also verified 324 original artifact and installed
+package files against their pinned hashes. No additional verifier code was
+transferred to the host.
+
+Validation passed 2,088 Hugin tests (68 skipped), 1,823 Taskvalet tests (38
+skipped), 53 cross-project compatibility tests (one skipped), and 12 focused
+tests against the installed correction wheel. Repository hooks passed. The
+reviewed source and correction are committed on local feature branches; this
+increment does not publish or deploy them.
 
 The original bundle, original test runtime and failed evidence are retained.
 No model spend, cloud allocation, production deployment or live campaign occurred.
