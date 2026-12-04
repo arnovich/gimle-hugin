@@ -615,3 +615,236 @@ def native_request_capture(tmp_path, monkeypatch):
         monkeypatch.setattr(provider, "validate", observe)
 
     return capture
+
+
+@pytest.fixture
+def linux_witness_case(monkeypatch):
+    """Use explicit synthetic process identities, never a guardian qualification."""
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from . import linux_native
+
+    starts = {201: "relay-start", 202: "guardian-start"}
+    states = {
+        "relay.service": {"ActiveState": "active", "MainPID": "201"},
+        "guardian.service": {"ActiveState": "active", "MainPID": "202"},
+    }
+    scope = {
+        "relay_run": "synthetic-test-scope",
+        "relay_incarnation": str(uuid4()),
+        "guardian_incarnation": str(uuid4()),
+    }
+    monkeypatch.setattr(linux_native, "process_identity", starts.get)
+    witness = linux_native.ServiceWitness(
+        SimpleNamespace(properties=lambda unit: states[unit]),
+        {
+            "relay.service": (201, "relay-start"),
+            "guardian.service": (202, "guardian-start"),
+        },
+        scope,
+    )
+    return SimpleNamespace(
+        witness=witness, scope=scope, starts=starts, states=states
+    )
+
+
+@pytest.fixture
+def private_relay_path():
+    """Keep the explicit Unix endpoint within the platform's socket path bound."""
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory(
+        prefix="t004-p-",
+        dir=(
+            "/private/tmp" if __import__("sys").platform == "darwin" else "/tmp"
+        ),
+    ) as directory:
+        path = Path(directory)
+        path.chmod(0o700)
+        yield path / "model.sock"
+
+
+@pytest.fixture
+def remote_trial_case(private_relay_path):
+    """Use the real bounded IPC parser and controller state callback."""
+    from types import SimpleNamespace
+
+    from taskvalet.swarm_host.ipc import Endpoint
+
+    from .linux_native import LinuxNativeController
+    from .linux_native_relay import RemoteTrial
+
+    member = SimpleNamespace(
+        calls=[], definitions=lambda: [{"name": "fixture-tool"}]
+    )
+    owner = SimpleNamespace(
+        rpc_token="fixture-private-state-capability",
+        trial=SimpleNamespace(
+            roles={"a_hugin": ("hugin", "researcher")},
+            members={"a_hugin": member},
+        ),
+        budget=SimpleNamespace(
+            ledger=SimpleNamespace(require_work=lambda **kwargs: None)
+        ),
+    )
+    with Endpoint(
+        private_relay_path,
+        lambda envelope: LinuxNativeController.state_message(owner, envelope),
+    ):
+        yield RemoteTrial(
+            {
+                "state_socket": str(private_relay_path),
+                "state_token": owner.rpc_token,
+            },
+            "a_hugin",
+        )
+
+
+@pytest.fixture
+def fault_evidence_case(request):
+    """Provide clearly synthetic receipts for fault-assertion unit tests."""
+    from types import SimpleNamespace
+
+    scenario = request.param
+    trigger = {
+        "deadline": "work_deadline",
+        "uncertain": "fenced",
+        "cancel": "cancelled",
+        "controller-loss": "controller_lost",
+    }[scenario]
+    ledger = {
+        "calls": 1,
+        "exposure_micro_usd": 5,
+        "unsettled_calls": 0,
+        "spec_sha256": "a" * 64,
+        "work_monotonic_deadline": 10.0,
+    }
+    return SimpleNamespace(
+        scenario=scenario,
+        cleanup={"trigger": {"reason": trigger, "at": {"monotonic": 12.0}}},
+        snapshot=ledger,
+        holding={
+            "pid": 123,
+            "start": "synthetic-start",
+            "armed_monotonic": 2.0,
+            "deadline": 10.0,
+        },
+        injection={"kind": scenario, "confirmed": True},
+        uncertain={
+            "phase": "fenced_after_settlement",
+            "ledger": dict(ledger),
+            "spec_sha256": "a" * 64,
+        },
+    )
+
+
+@pytest.fixture
+def kernel_net_dev(tmp_path):
+    """Provide the public kernel network-interface file shape without netlink."""
+    path = tmp_path / "net-dev"
+    path.write_text(
+        "Inter-| Receive | Transmit\n face |bytes packets|bytes packets\n lo: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
+    )
+    return path
+
+
+@pytest.fixture
+def linux_preparation_case(managed_trial, tmp_path, monkeypatch):
+    """Use explicit fake host acknowledgements to test the pre-dispatch boundary."""
+    import json
+    import os
+    import sys
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from . import linux_native
+
+    managed_trial.admit()
+    budget = managed_trial.budget
+    role = "a_hugin"
+    policy = next(m for m in budget.spec.members if m.name == role)
+    scope = {
+        "member": role,
+        "spec_sha256": budget.spec.digest,
+        "dialect": "hugin",
+        "model": policy.model,
+        "max_request_bytes": policy.max_request_bytes,
+        "max_output_tokens": policy.max_output_tokens,
+        "relay_run": "fixture-ready",
+        "relay_incarnation": str(uuid4()),
+        "guardian_incarnation": str(uuid4()),
+    }
+    checks = {
+        key: True
+        for key in (
+            "ipv6_blocked",
+            "direct_ip_blocked",
+            "private_hidden",
+            "relay_hidden",
+            "relay_connect_blocked",
+            "credential_loaded",
+            "tool_bridge_ready",
+            "distinct_network_namespace",
+            "loopback_only",
+            "host_listener_blocked",
+        )
+    }
+    owner = linux_native.LinuxNativeController.__new__(
+        linux_native.LinuxNativeController
+    )
+    owner.trial, owner.budget, owner.scenario = (
+        managed_trial.trial,
+        budget,
+        "readiness",
+    )
+    owner.private = tmp_path / "private"
+    owner.private.mkdir()
+    owner.relay_dir = tmp_path / "relay"
+    owner.relay_dir.mkdir()
+    owner.canary_port = 43192
+    owner.bindings = {
+        role: SimpleNamespace(
+            frontend=SimpleNamespace(
+                root=str(tmp_path / "front-root"), python=sys.executable
+            ),
+            runtime=SimpleNamespace(
+                root=str(tmp_path / "runtime-root"), python=sys.executable
+            ),
+        )
+    }
+    owner.broker = SimpleNamespace(dispatch=lambda *args: dict(scope))
+    starts = []
+
+    def start(label, args, properties, *, seconds):
+        starts.append(label)
+        output = next(
+            p.split("=", 1)[1][5:]
+            for p in properties
+            if p.startswith("StandardOutput=file:")
+        )
+        Path(output).write_text(
+            json.dumps(
+                checks if label.startswith("probe-") else {"port": 43191}
+            )
+        )
+        return label, True
+
+    owner.linux = SimpleNamespace(
+        start=start,
+        properties=lambda unit: {"MainPID": "0", "ActiveState": "inactive"},
+    )
+    monkeypatch.setattr(linux_native, "inspect_root", lambda root: None)
+    monkeypatch.setattr(linux_native, "unix_reachable", lambda path: True)
+    original = os.readlink
+    monkeypatch.setattr(
+        os,
+        "readlink",
+        lambda path, *args, **kwargs: (
+            "fixture-net"
+            if str(path) == "/proc/self/ns/net"
+            else original(path, *args, **kwargs)
+        ),
+    )
+    return SimpleNamespace(owner=owner, starts=starts)

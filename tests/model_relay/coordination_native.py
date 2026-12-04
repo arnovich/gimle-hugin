@@ -14,6 +14,7 @@ import hmac
 import json
 import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler
@@ -196,15 +197,24 @@ class CoordinationProvider(FakeProvider):
 
 
 def make_budget(
-    trial: CoordinationTrial, *, prepare_only: bool = False
+    trial: CoordinationTrial,
+    *,
+    prepare_only: bool = False,
+    clock: Callable[[], ClockReading] | None = None,
+    run_id: str = "task004-native-coordination",
+    budget_micro_usd: int = 300,
+    work_seconds: int = 300,
+    cleanup_seconds: int = 360,
+    prepared_roots: Path | None = None,
 ) -> SimpleNamespace:
     """Bind five actual fixture claims to one canonical synthetic-only ledger."""
 
-    def clock() -> ClockReading:
+    def fixture_clock() -> ClockReading:
         return ClockReading(
             "task004-fixture-boot", time.monotonic(), time.time()
         )
 
+    clock = fixture_clock if clock is None else clock
     members = []
     for role, (runtime, preset) in trial.roles.items():
         members.append(
@@ -238,11 +248,13 @@ def make_budget(
         json.dumps(
             {
                 "format": "taskvalet.swarm-run/v1",
-                "run_id": "task004-native-coordination",
-                "package_sha256": fixture_package_digest(),
-                "budget_micro_usd": 300,
-                "work_seconds": 300,
-                "cleanup_seconds": 360,
+                "run_id": run_id,
+                "package_sha256": fixture_package_digest(
+                    prepared_roots=prepared_roots
+                ),
+                "budget_micro_usd": budget_micro_usd,
+                "work_seconds": work_seconds,
+                "cleanup_seconds": cleanup_seconds,
                 "members": members,
             }
         )
@@ -257,6 +269,7 @@ def make_budget(
         ledger=ledger,
         spec=spec,
         clock=clock,
+        prepared_roots=prepared_roots,
         tokens={role: uuid4().hex + uuid4().hex for role in trial.roles},
     )
 

@@ -60,7 +60,7 @@ FIELDS = {
 }
 
 
-def fixture_package_digest() -> str:
+def fixture_package_digest(*, prepared_roots: Path | None = None) -> str:
     """Bind this adapter and actual Taskvalet accounting sources, not placeholders."""
     directory = Path(__file__).resolve().parent
     sources = [
@@ -77,6 +77,8 @@ def fixture_package_digest() -> str:
             "coordination.py",
             "coordination_native.py",
             "managed_coordination.py",
+            "linux_native.py",
+            "linux_native_relay.py",
         ]
     ]
     from gimle.hugin.agent.session import Session
@@ -125,6 +127,10 @@ def fixture_package_digest() -> str:
     }
     from .check_cli_configuration import BINARY, PIN
 
+    if prepared_roots is not None:
+        pins["linux-prepared-roots-sha256"] = hashlib.sha256(
+            prepared_roots.read_bytes()
+        ).hexdigest()
     pins["expected-codex-binary-sha256"] = PIN
     pins["expected-codex-executable"] = str(BINARY)
     return hashlib.sha256(canonical(pins).encode()).hexdigest()
@@ -315,7 +321,10 @@ class MeteredGateway:
             raise RunRefused("Only the local fixed-charge fake is supported")
         if (
             budget.ledger.specification() != budget.spec
-            or budget.spec.package_sha256 != fixture_package_digest()
+            or budget.spec.package_sha256
+            != fixture_package_digest(
+                prepared_roots=getattr(budget, "prepared_roots", None)
+            )
         ):
             raise RunRefused("Prepared native package or policy differs")
         self.policies = {m.name: m for m in budget.spec.members}

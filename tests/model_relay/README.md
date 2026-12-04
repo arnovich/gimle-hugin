@@ -245,3 +245,28 @@ is installed or executed by the compiler. See
 [the mixed-host preparation plan](../../docs/design/004-mixed-host-preparation.md)
 for the native HTTP/AF_UNIX policy gap, proposed topology and twelve pending
 real-host cases.
+
+## Linux native rehearsal fixture
+
+`linux_native.py` composes the existing Taskvalet host ledger, member broker,
+unit inventory, Linux launcher and independent guardian around five native
+members. `linux_native_relay.py` runs fixed fake providers in an independent
+private-network service using that same ledger. The operator supplies pinned
+root bindings and an isolated installed interpreter; preparation grants no
+production admission.
+
+The `readiness` scenario checks all five member preparations, then stops before
+native runtime dispatch and requires zero ledger calls. The remaining scenarios
+check the normal evidence/review/selection path and named stops. Kernel probes test the actual worker namespace, private-file/socket
+visibility and credential/tool discovery. Fault evidence must prove the intended
+injection, rather than treating an unrelated startup failure as a passing case.
+Interrupted provider calls retain their full original reservation. Deadline
+controllers remain alive until the independent guardian observes the cutoff.
+
+Diagnostic output includes only fixed exception types, code locations and numeric
+status/ownership metadata. Exception messages, arguments, frame locals, URLs and
+capabilities are omitted. Every scenario has a fresh synthetic authority namespace;
+live actors and assignments are untouched. Checker results are synthetic and
+provide no real Lean or Glitnir worker-exit evidence. The complete installed
+five-participant result remains pending, and reports keep launch and production
+qualification false.
