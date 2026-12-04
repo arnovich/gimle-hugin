@@ -212,7 +212,7 @@ def run_codex(
         + "".join("," + json.dumps(value) for value in extra_args)
         + "],startup_timeout_sec=10,tool_timeout_sec=5,enabled_tools="
         + json.dumps(tool_names)
-        + ',default_tools_approval_mode="auto"}',
+        + ',required=true,default_tools_approval_mode="auto"}',
     ]
     args = [str(BINARY), "--no-daemon", "--strict-config"]
     args.extend(value for setting in config for value in ("-c", setting))
