@@ -984,3 +984,38 @@ def corrupt_recovery_stack(managed_trial, tmp_path):
     with ledger._path.open("r+b") as stream:
         stream.write(b"INVALID-SQLITE!!")
     return SimpleNamespace(stack=stack, observed=observed, path=ledger._path)
+
+
+@pytest.fixture
+def mixed_ssh_profile(managed_trial, ssh_binding_case):
+    """Use a schema-only synthetic descriptor, never installed-host evidence."""
+    from taskvalet.swarm_host.mixed_ssh_profile import MixedSSHProfile
+
+    budget = managed_trial.budget
+    snapshot = budget.ledger.snapshot()
+    document = {
+        "format": "taskvalet.mixed-ssh-profile/v1",
+        "execution": {
+            "ssh": ssh_binding_case[0],
+            "session": {"session_id": "33333333-3333-4333-8333-333333333333"},
+            "execution_id": "44444444-4444-4444-8444-444444444444",
+            "boot": snapshot["boot"],
+        },
+        "host_state_root": str(budget.host.root),
+        "service_preparation_root": "/var/lib/fixture/native-services",
+        "bundle_root": "/var/lib/fixture/native-bundle",
+        "preparation_sha256": "a" * 64,
+        "candidate_sha256": "b" * 64,
+        "spec": budget.spec.model_dump(mode="json"),
+        "lifetime": {
+            key: value
+            for key, value in snapshot.items()
+            if key == "boot" or key.endswith("_deadline")
+        },
+        "member_policies": {
+            member.name: "c" * 64 for member in budget.spec.members
+        },
+    }
+    import json
+
+    return MixedSSHProfile.model_validate_json(json.dumps(document))

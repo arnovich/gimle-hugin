@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from taskvalet.ssh_pool import SSHBinding
+from taskvalet.swarm_host.manager import HostRuns
 from taskvalet.swarm_host.mixed_qualification import CASES
+from taskvalet.swarm_host.mixed_ssh_profile import (
+    MixedSSHProfile,
+    qualification_plan,
+    qualification_requirements,
+)
 
 
 def verify_binding(expected: dict, observed: dict) -> None:
@@ -16,14 +24,19 @@ def verify_binding(expected: dict, observed: dict) -> None:
         )
 
 
-def prepare_remote(evidence: dict[str, str]) -> dict:
+def prepare_remote(
+    evidence: dict[str, str],
+    *,
+    profile: MixedSSHProfile | None = None,
+    expected_profile_sha256: str | None = None,
+) -> dict:
     """Record component pins without inventing an installed mixed-agent profile."""
     if any(
         len(pin) != 64 or set(pin) - set("0123456789abcdef")
         for pin in evidence.values()
     ):
         raise ValueError("Use exact component evidence SHA256 pins")
-    return {
+    result = {
         "format": "task004.remote-qualification-preparation/v1",
         "hosting_contract": "ssh-hetzner",
         "transport_contract": "taskvalet.ssh_pool.SSHConfig/SSHBinding",
@@ -52,4 +65,38 @@ def prepare_remote(evidence: dict[str, str]) -> dict:
         "cloud_allocations_performed": 0,
         "launch_allowed": False,
         "production_qualified": False,
+        **qualification_requirements(),
     }
+
+    if profile is not None:
+        shared = qualification_plan(profile)
+        if shared["profile_sha256"] != expected_profile_sha256:
+            raise ValueError(
+                "Retain the independently inspected mixed profile pin"
+            )
+        result.update({k: v for k, v in shared.items() if k != "format"})
+    elif expected_profile_sha256 is not None:
+        raise ValueError("A profile pin requires its original profile")
+    return result
+
+
+def prepare_bound_remote(
+    evidence: dict[str, str],
+    profile: MixedSSHProfile,
+    expected_profile_sha256: str,
+    services: Path,
+    bundle: Path,
+    host: HostRuns,
+    execution: dict,
+) -> dict:
+    """Use shared fresh byte/lifetime checks without connecting to a remote host."""
+    from taskvalet.swarm_host.mixed_ssh_profile import verify_profile
+
+    checked = verify_profile(
+        profile, expected_profile_sha256, services, bundle, host, execution
+    )
+    return prepare_remote(
+        evidence,
+        profile=checked,
+        expected_profile_sha256=expected_profile_sha256,
+    )

@@ -52,3 +52,81 @@ def test_resume_preserves_original_exposure_and_deadlines(managed_trial):
     ):
         assert resumed[key] == before[key]
     assert resumed["state"] == "fenced"
+
+
+def test_shared_mixed_profile_prepares_all_remote_gates(mixed_ssh_profile):
+    """A pinned descriptor supplies references but never installed-host approval."""
+    from .remote_qualification import prepare_remote
+
+    profile = mixed_ssh_profile
+    result = prepare_remote(
+        {"local_component": "a" * 64},
+        profile=profile,
+        expected_profile_sha256=profile.digest,
+    )
+    assert result["profile_sha256"] == profile.digest
+    assert result["prepared_execution"] == profile.execution.model_dump(
+        mode="json"
+    )
+    assert len(result["cases"]) == 12
+    assert len(result["additional_gates"]) == 2
+    assert result["approved_ssh_binding"] is None
+    assert not result["qualification_ready"] and not result["launch_allowed"]
+
+
+@pytest.mark.parametrize("pin", [None, "0" * 64])
+def test_shared_profile_needs_independently_retained_pin(
+    mixed_ssh_profile, pin
+):
+    """A changed descriptor pin cannot replace the independently retained one."""
+    from .remote_qualification import prepare_remote
+
+    with pytest.raises(ValueError):
+        prepare_remote(
+            {}, profile=mixed_ssh_profile, expected_profile_sha256=pin
+        )
+
+
+def test_checked_preparation_delegates_to_shared_fresh_verifier(
+    mixed_ssh_profile, managed_trial, monkeypatch
+):
+    """Hugin does not fork the installed bytes or canonical lifetime validators."""
+    from pathlib import Path
+
+    from taskvalet.swarm_host import mixed_ssh_profile as shared
+
+    from .remote_qualification import prepare_bound_remote
+
+    profile = mixed_ssh_profile
+    calls = []
+
+    def verify(*args):
+        calls.append(args)
+        return profile
+
+    monkeypatch.setattr(shared, "verify_profile", verify)
+    services, bundle = Path(profile.service_preparation_root), Path(
+        profile.bundle_root
+    )
+    execution = profile.execution.model_dump(mode="json")
+    result = prepare_bound_remote(
+        {},
+        profile,
+        profile.digest,
+        services,
+        bundle,
+        managed_trial.budget.host,
+        execution,
+    )
+    assert calls == [
+        (
+            profile,
+            profile.digest,
+            services,
+            bundle,
+            managed_trial.budget.host,
+            execution,
+        )
+    ]
+    assert result["profile_sha256"] == profile.digest
+    assert not result["qualification_ready"]
