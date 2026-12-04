@@ -125,3 +125,24 @@ producing a private manifest and per-member policy records. These preparation
 records preserve original identities and limits. Native runtime commands,
 root-filesystem safety and independent supervision remain pending; preparation
 does not start services or grant launch authority.
+
+### Native Linux rehearsal boundary
+
+The deterministic Linux fixture now connects the original host controls to
+prepared native frontend/runtime pairs. Each source package binds the root
+report to its canonical specification and rechecks physical root inventories
+before dispatch. Independent relay and guardian readiness uses exact inventoried
+units and PID start identities. The relay multiplexes fixed fake providers
+through the original shared meter; it owns no live provider key or alternate
+accounting state.
+
+This is the installed-host conformance gate for the adapters, rather than a new
+agent architecture. Native Hugin and coding runtimes retain the same guarded
+member contract, presets and skills. Production dispatch and Task004 acceptance
+still require the remaining profile/hosting and real worker-exit evidence.
+The current Linux gate stopped on a credential-ownership incompatibility:
+systemd uses root ownership and a named service-user ACL. The shared Taskvalet
+reader now verifies that form, including its read-only mount and sole named-user
+ACL; the focused kernel check passed. A separate `readiness` scenario checks all
+five credential/tool bridges and namespace probes, then stops before native
+dispatch or model calls. The complete installed workflow remains pending.

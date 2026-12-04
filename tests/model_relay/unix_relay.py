@@ -8,6 +8,7 @@ import hmac
 import os
 import socket
 import socketserver
+import stat
 import sys
 import threading
 import time
@@ -87,9 +88,10 @@ class _HTTPServer(_BoundedThreads, HTTPServer):
 class UnixRelay:
     """Own a fresh private socket; never adopt or unlink an existing endpoint."""
 
-    def __init__(self, core):
+    def __init__(self, core, *, path: Path | None = None):
         """Retain the prepared core and create a fresh host incarnation."""
         self.core = core
+        self.requested_path = path
         self.run = (
             core.budget.spec.run_id + ":" + core.budget.spec.package_sha256
         )
@@ -119,10 +121,25 @@ class UnixRelay:
     def __enter__(self):
         """Bind under a new 0700 directory with a short macOS socket path."""
         temporary_root = "/private/tmp" if sys.platform == "darwin" else "/tmp"
-        self.path = (
-            Path(mkdtemp(prefix="t004-u-", dir=temporary_root)) / "r.sock"
-        )
-        os.chmod(self.path.parent, 0o700)
+        if self.requested_path is None:
+            self.path = (
+                Path(mkdtemp(prefix="t004-u-", dir=temporary_root)) / "r.sock"
+            )
+            os.chmod(self.path.parent, 0o700)
+        else:
+            self.path = self.requested_path
+            parent = self.path.parent.lstat()
+            if (
+                not self.path.is_absolute()
+                or ".." in self.path.parts
+                or not stat.S_ISDIR(parent.st_mode)
+                or parent.st_uid != os.getuid()
+                or stat.S_IMODE(parent.st_mode) != 0o700
+                or os.path.lexists(self.path)
+            ):
+                raise TransportError(
+                    "New socket under a private owned parent required"
+                )
         owner = self
 
         class Handler(socketserver.BaseRequestHandler):
@@ -166,6 +183,8 @@ class UnixRelay:
                         envelope["body"],
                     )
                     settled = True
+                    if getattr(owner.core, "drop_after_settle", False):
+                        raise TransportError("Synthetic loss after settlement")
                     scope = {k: envelope[k] for k in fields - {"token", "body"}}
                     send_frame(
                         self.request, {**scope, "result": result}, deadline
@@ -184,6 +203,12 @@ class UnixRelay:
                         owner.core.budget.ledger.fence(
                             "Private result delivery unconfirmed"
                         )
+                        if getattr(
+                            owner.core, "drop_after_settle", False
+                        ) and hasattr(owner.core, "delivery_loss"):
+                            owner.core.delivery_loss(
+                                member, envelope["request_id"]
+                            )
                     try:
                         send_frame(
                             self.request,
@@ -196,7 +221,9 @@ class UnixRelay:
         self.server = _Server(str(self.path), Handler)
         os.chmod(self.path, 0o600)
         self._identity = private_identity(self.path)
-        self.thread = threading.Thread(target=self.server.serve_forever)
+        self.thread = threading.Thread(
+            target=self.server.serve_forever, kwargs={"poll_interval": 0.02}
+        )
         self.thread.start()
         return self
 
@@ -211,7 +238,8 @@ class UnixRelay:
         try:
             if private_identity(self.path) == self._identity:
                 self.path.unlink()
-                self.path.parent.rmdir()
+                if self.requested_path is None:
+                    self.path.parent.rmdir()
         except (OSError, TransportError):
             pass
 
