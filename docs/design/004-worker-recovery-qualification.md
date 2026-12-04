@@ -1,9 +1,11 @@
 # Task004 worker exit, recovery and remote qualification
 
-This increment prepares additional installed Linux tests. Portable regressions
-pass; the new kernel scenarios still require execution in an isolated delegated
-service. They grant no launch authority and do not change the qualified notebook
-profile or the previously saved five-member results.
+This increment adds installed Linux tests and their portable regressions. The
+normal, cancellation and lost-exit worker cases passed in isolated delegated
+services. Independent recovery exposed a shared shutdown-budget bug; its reviewed
+correction still needs validation in the isolated runtime. These results grant no
+launch authority and do not change the qualified notebook profile or the
+previously saved five-member results.
 
 ## Real worker exit
 
@@ -76,3 +78,36 @@ No production deployment, cloud allocation, real model invocation or campaign is
 part of this preparation. The remote manifest always reports
 `qualification_ready: false`, `launch_allowed: false` and
 `production_qualified: false`.
+
+## Installed results and corrective gate (2026-12-04)
+
+All three real-worker cases passed with the unmodified pinned split worker and
+authenticated API. They independently observed an empty job cgroup, termination
+of the session-escaped descendant, survival of unrelated work, acceptance of the
+original worker/lease receipt, idempotent sealed replay and refusal to invent a
+missing receipt on the same boot. The lost-exit case dropped one response after
+commit. Normal and lost-exit checker results were unavailable; no proof success
+is claimed. Cancellation remained cancelled. All three test services exited.
+
+The first ledger-lock recovery case correctly rejected an incomplete result.
+Its member used the same two-second maximum graceful stop as the generic host
+profile, while the host's blocking stop operation could spend its entire
+remaining two-second budget waiting. Its timeout handler then had no time for
+SIGKILL or final verification. The guardian reported a member timeout rather
+than falsely declaring all resources stopped. Every exact owned unit was later
+confirmed to have zero main/control PIDs, and the failed receipt is preserved.
+
+The shared Taskvalet shutdown correction reserves part of the one original
+cutoff for force-kill and fresh exact-owner/PID observations. It also reconciles
+command refusals when a unit has finished asynchronously, accepting only a fresh
+confirmed stopped state. It changes no configured grace period or execution
+lifetime. Four targeted regression cases and the existing shutdown/recovery
+checks pass, including failure when a live unit remains unconfirmed at cutoff.
+The correction is prepared side by side; production is unchanged. The corrected
+ledger-lock, damaged-ledger, torn-inventory and clock-read cases remain pending
+until that isolated runtime can be prepared and tested.
+
+The original bundle, original test runtime and failed evidence are retained.
+No model spend, cloud allocation, production deployment or live campaign occurred.
+The remote qualification manifest remains NO-GO, with all shared cases explicitly
+unqualified until the actual remote mixed-agent profile supplies its own evidence.
