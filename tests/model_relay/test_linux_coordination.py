@@ -3,9 +3,11 @@
 import time
 
 import pytest
-from taskvalet.swarm_run import ClockReading
 
-from .coordination_native import make_budget
+pytest.importorskip("taskvalet.swarm_host.native_bootstrap")
+from taskvalet.swarm_run import ClockReading  # noqa: E402
+
+from .coordination_native import make_budget  # noqa: E402
 
 
 def test_linux_budget_uses_explicit_original_host_clock(coordination_trial):
