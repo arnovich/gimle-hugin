@@ -166,6 +166,199 @@ def test_original_fixture_survives_private_controller_handoff(
         trial.stack.close()
 
 
+@pytest.mark.parametrize("native_hugin", [False, True])
+def test_restored_fixture_publishes_and_requests_review(
+    managed_trial,
+    shared_driver_context,
+    hugin_environment,
+    monkeypatch,
+    native_hugin,
+):
+    """A fork must retain registered writers, not merely authenticated claims."""
+    from pathlib import Path
+
+    from taskvalet.auth import Credentials
+
+    from .shared_linux import export_attachment, restore_attachment
+
+    c = managed_trial
+    path = Path(shared_driver_context["directory"]) / "attachment.json"
+    pin = export_attachment(c.trial, c.budget, None, path)
+    c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
+    before = c.budget.ledger.snapshot()
+    monkeypatch.setattr(
+        Credentials,
+        "issue",
+        lambda *args, **kwargs: pytest.fail("No replacement credentials"),
+    )
+    trial, budget, _ = restore_attachment(
+        shared_driver_context, path, pin, clock=c.budget.clock
+    )
+    try:
+        for role in trial.roles:
+            if native_hugin and role == "a_hugin":
+                import time
+
+                from gimle.hugin.integrations.bounded_member import (
+                    run_taskvalet_member,
+                )
+
+                def completion(**kwargs):
+                    name, arguments = trial.next_step(role)
+                    return {
+                        "role": "assistant",
+                        "content": arguments,
+                        "tool_call": name,
+                        "tool_call_id": "call-"
+                        + str(len(trial.members[role].calls)),
+                    }
+
+                result = run_taskvalet_member(
+                    trial.members[role],
+                    environment=hugin_environment,
+                    completion=completion,
+                    model="synthetic-only",
+                    instructions="Use the scoped synthetic tools.",
+                    task=trial.tasks[role],
+                    max_llm_calls=12,
+                    deadline=time.monotonic() + 30,
+                )
+                assert result["review_observed"] and result["calls"] == 4
+                continue
+            while step := trial.next_step(role):
+                name, arguments = step
+                result = trial.members[role].invoke_result(name, arguments)
+                assert result["is_error"] is False, (role, name, result)
+        report = trial.report()
+        assert report["selected_only"] and report["cross_team_reuse"]
+        assert report["owner_queue_unchanged"]
+        assert trial.bindings == c.trial.bindings
+        assert budget.ledger.snapshot() == before
+        assert len(trial.fixture.service.runs.list()) == 5
+    finally:
+        trial.stack.close()
+
+
+def test_missing_worker_registration_causes_publication_and_review_refusals(
+    coordination_trial,
+):
+    """The saved 403 then 409 follow from losing the registered worker context."""
+    from taskvalet.runs import RunRegistry
+
+    trial = coordination_trial
+    original = trial.fixture.service.runs
+    trial.fixture.service.runs = RunRegistry()
+    try:
+        outcomes = []
+        for _ in range(4):
+            name, arguments = trial.next_step("a_hugin")
+            outcomes.append(
+                trial.members["a_hugin"].invoke_result(name, arguments)
+            )
+        assert all(not outcome["is_error"] for outcome in outcomes[:2])
+        assert [outcome["content"]["status"] for outcome in outcomes[2:]] == [
+            403,
+            409,
+        ]
+        assert (
+            trial.fixture.service.detail(
+                trial.fixture.project, trial.tasks["a_hugin"]
+            )["stage"]
+            == "ongoing"
+        )
+    finally:
+        trial.fixture.service.runs.close()
+        trial.fixture.service.runs = original
+
+
+def test_restoration_refuses_pending_work_before_resuming(
+    managed_trial, shared_driver_context
+):
+    """An unused attachment cannot replay an unresolved mutation automatically."""
+    import json
+    from pathlib import Path
+
+    from taskvalet.swarm_run import RunRefused
+
+    from .shared_linux import export_attachment, restore_attachment
+
+    c = managed_trial
+    path = Path(shared_driver_context["directory"]) / "attachment.json"
+    pin = export_attachment(c.trial, c.budget, None, path)
+    c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
+    journal = c.trial.participants["a_hugin"]._path
+    state = json.loads(journal.read_text())
+    state["pending"] = {"unconfirmed": "preserve"}
+    journal.write_text(json.dumps(state))
+    before = c.trial.fixture.store.snapshot().revision
+    with pytest.raises(RunRefused, match="pending work"):
+        restore_attachment(
+            shared_driver_context, path, pin, clock=c.budget.clock
+        )
+    assert json.loads(journal.read_text())["pending"] == state["pending"]
+    assert c.trial.fixture.store.snapshot().revision == before
+
+
+def test_attachment_never_replays_work_added_after_assignment_validation(
+    managed_trial, shared_driver_context, monkeypatch
+):
+    """Registration cannot turn a concurrent pending finding into an unmetered write."""
+    import json
+    from pathlib import Path
+    from uuid import uuid4
+
+    from fastapi.testclient import TestClient
+    from taskvalet.participation import Participant
+    from taskvalet.swarm_run import RunRefused
+
+    from .shared_linux import export_attachment, restore_attachment
+
+    c = managed_trial
+    path = Path(shared_driver_context["directory"]) / "attachment.json"
+    pin = export_attachment(c.trial, c.budget, None, path)
+    c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
+    original_call, original_post = Participant.call, TestClient.post
+    injected, posts = [], []
+    binding = c.trial.bindings["a_hugin"]
+    before = c.trial.fixture.store.snapshot().revision
+
+    def call(self, operation, arguments=None, **kwargs):
+        result = original_call(self, operation, arguments, **kwargs)
+        if operation == "assignment" and arguments["task"] == binding.task:
+            state = json.loads(self._path.read_text())
+            state["pending"] = {
+                "path": c.trial.fixture.prefix + "/research/commands",
+                "payload": {
+                    "action": "research_finding",
+                    "request_id": str(uuid4()),
+                    "revision": before,
+                    "problem": binding.problem,
+                    "problem_version": binding.problem_version,
+                    "assignment": binding.assignment,
+                    "kind": "conjecture",
+                    "text": "Concurrent pending write must remain untouched.",
+                },
+            }
+            self._path.write_text(json.dumps(state))
+            injected.append(state["pending"])
+        return result
+
+    def post(self, url, **kwargs):
+        posts.append(str(url))
+        return original_post(self, url, **kwargs)
+
+    monkeypatch.setattr(Participant, "call", call)
+    monkeypatch.setattr(TestClient, "post", post)
+    with pytest.raises(RunRefused, match="pending work"):
+        restore_attachment(
+            shared_driver_context, path, pin, clock=c.budget.clock
+        )
+    assert len(injected) == 1 and posts == []
+    journal = c.trial.participants["a_hugin"]._path
+    assert json.loads(journal.read_text())["pending"] == injected[0]
+    assert c.trial.fixture.store.snapshot().revision == before
+
+
 def test_private_handoff_requires_independent_pin(
     managed_trial, shared_driver_context
 ):

@@ -232,6 +232,10 @@ def restore_attachment(
                 raise RunRefused("Original participant journal changed")
             if not saved["authorization"].startswith("Bearer "):
                 raise RunRefused("Synthetic participant transport refused")
+            if json.loads(_private_bytes(journal, 1024**2)).get("pending"):
+                raise RunRefused(
+                    "Reconcile original pending work before attachment"
+                )
             client = f.client({"token": saved["authorization"][7:]})
             participant = Participant(client, journal, compute=f.binding)
             if (
@@ -243,6 +247,7 @@ def restore_attachment(
                 != member.binding
             ):
                 raise RunRefused("Original shared participant claim changed")
+            _register_original_worker(participant)
             trial.participants[role], trial.bindings[role] = (
                 participant,
                 member.binding,
@@ -273,6 +278,38 @@ def restore_attachment(
     except BaseException:
         trial.stack.close()
         raise
+
+
+def _register_original_worker(participant: Any) -> None:
+    """Restore registration only; never replay a pending research or compute write."""
+    from taskvalet.worker import checked, journal_lock
+
+    with journal_lock(participant._path):
+        state = json.loads(_private_bytes(participant._path, 1024**2))
+        if state.get("pending"):
+            raise RunRefused(
+                "Reconcile original pending work before attachment"
+            )
+        prefix = participant._validate(state)
+        registered = checked(
+            participant._client.post(
+                prefix + "/runs",
+                json={
+                    "run_id": state["run_id"],
+                    "repository": state["repository"],
+                },
+            )
+        )
+        if any(
+            registered[key] != state[value]
+            for key, value in (
+                ("id", "run_id"),
+                ("actor", "actor"),
+                ("project", "project"),
+                ("repository", "repository"),
+            )
+        ):
+            raise RunRefused("Original worker registration differs")
 
 
 def driver_source(

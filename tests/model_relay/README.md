@@ -284,3 +284,23 @@ controller. A shared Linux controller accepts that directory only when it is a
 private, canonical, empty directory. Standalone trials retain exclusive creation;
 existing contents never authorize a restart. Namespace bootstrap testing and
 validation timing run without providers before preparing another rehearsal.
+
+## Shared fixture worker registration recovery
+
+The shared-controller attachment now restores each verified, idle participant
+registration through the existing Taskvalet API. Reconstructing the fixture service
+also reconstructs its process-local worker registry; authentication and an active
+claim alone do not authorize a research publication. Registration restores the same
+worker identity after validating the original claim. It does not enroll
+an actor, issue a credential, change queue ranks or start another host lifetime.
+Pending journal writes remain a refusal requiring separate reconciliation.
+The pending check and registration are serialized under the journal lock; this
+path never invokes automatic replay, including when a write appears after the
+initial assignment check.
+
+Regression coverage reproduces the lost-registry publication HTTP 403 and the
+subsequent Review HTTP 409. It then verifies publication, all five Review
+handoffs, selection and cross-team reuse after attachment. The first producer is
+also tested through a real Hugin Session with deterministic completions: four
+synthetic calls reach Review with no further call. These are isolated protocol
+checks, with no paid provider or formal proof-verification claim.
