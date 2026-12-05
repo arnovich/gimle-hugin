@@ -277,3 +277,10 @@ read-only knowledge requests on the exact claim; an earlier startup-only cutoff
 is retained as a failed case. See the latest installed conformance results in
 [the preparation plan](../../docs/design/004-mixed-host-preparation.md). Real
 Glitnir worker-exit and remote profile qualification remain separate gates.
+# Controller namespace preparation (Task004)
+
+The managed host creates the private relay mountpoint before starting its
+controller. A shared Linux controller accepts that directory only when it is a
+private, canonical, empty directory. Standalone trials retain exclusive creation;
+existing contents never authorize a restart. Namespace bootstrap testing and
+validation timing run without providers before preparing another rehearsal.

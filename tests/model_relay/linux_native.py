@@ -31,7 +31,7 @@ from taskvalet.swarm_host.native_policy import native_pair_policy
 from taskvalet.swarm_host.native_roots import RuntimeBinding, inspect_root
 from taskvalet.swarm_host.native_runtime import RuntimeConfig, entry_command
 from taskvalet.swarm_member import AssignmentBinding
-from taskvalet.swarm_run import RunRefused
+from taskvalet.swarm_run import RunLedger, RunRefused
 
 from .coordination import CoordinationTrial
 from .coordination_native import make_budget
@@ -44,6 +44,20 @@ NATIVE_DIAGNOSTIC_SETUP = "import json as _diag_json\nimport sys\n\ndef _native_
 
 
 HELD_SCENARIOS = frozenset({"cancel", "controller-loss", "deadline"})
+
+
+def prepare_relay_directory(path: Path, *, shared: bool) -> None:
+    """Adopt only an empty private mountpoint prepared for this shared controller."""
+    if path != path.resolve():
+        raise RunRefused("Prepared relay directory must not use a path alias")
+    try:
+        path.mkdir(mode=0o700)
+    except FileExistsError:
+        if not shared:
+            raise
+        RunLedger._check_private(path, directory=True)
+        if any(path.iterdir()):
+            raise RunRefused("Prepared shared relay directory must be empty")
 
 
 def diagnostic_command(python: str, site: str) -> list[str]:
@@ -235,7 +249,7 @@ class LinuxNativeController:
         self.relay_dir = self.private.parent / "relay"
         if self.shared:
             self._verify_shared_paths()
-        self.relay_dir.mkdir(mode=0o700)
+        prepare_relay_directory(self.relay_dir, shared=self.shared is not None)
         self.rpc_token = secrets.token_urlsafe(32)
         self.relay_incarnation = str(uuid4())
         self.guardian_incarnation = str(uuid4())

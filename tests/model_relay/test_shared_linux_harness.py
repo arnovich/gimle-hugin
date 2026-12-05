@@ -7,6 +7,39 @@ import pytest
 pytest.importorskip("taskvalet")
 
 
+def test_shared_driver_adopts_only_empty_prepared_private_relay(tmp_path):
+    """The host prepares namespace mountpoints before the controller can execute."""
+    from taskvalet.swarm_run import RunRefused
+
+    from .linux_native import prepare_relay_directory
+
+    relay = tmp_path / "relay"
+    relay.mkdir(mode=0o700)
+    prepare_relay_directory(relay, shared=True)
+    assert not list(relay.iterdir())
+    (relay / "old-socket-marker").write_text("preserve")
+    with pytest.raises(RunRefused, match="empty"):
+        prepare_relay_directory(relay, shared=True)
+
+
+@pytest.mark.parametrize("kind", ["symlink", "public", "standalone"])
+def test_driver_cannot_adopt_foreign_or_standalone_relay(tmp_path, kind):
+    """Precreation never authorizes an old controller restart or repairs permissions."""
+    from taskvalet.swarm_run import RunRefused
+
+    from .linux_native import prepare_relay_directory
+
+    relay = tmp_path / "relay"
+    if kind == "symlink":
+        relay.symlink_to(tmp_path / "outside")
+    else:
+        relay.mkdir(mode=0o755 if kind == "public" else 0o700)
+        if kind == "public":
+            relay.chmod(0o755)
+    with pytest.raises((RunRefused, FileExistsError)):
+        prepare_relay_directory(relay, shared=kind != "standalone")
+
+
 def test_shared_attachment_keeps_original_lifetime(
     managed_trial, shared_driver_context
 ):
