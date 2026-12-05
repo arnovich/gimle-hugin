@@ -848,3 +848,221 @@ def linux_preparation_case(managed_trial, tmp_path, monkeypatch):
         ),
     )
     return SimpleNamespace(owner=owner, starts=starts)
+
+
+@pytest.fixture
+def worker_exit_evidence():
+    """Provide public synthetic receipt metadata for the evidence verifier."""
+    job = {"id": "fixture-job", "request": {"source_sha256": "a" * 64}}
+    binding = {"worker_id": "fixture-worker", "lease": "fixture-lease"}
+    group = "/sys/fs/cgroup/fixture/job-fixture-job"
+    return {
+        "job": job,
+        "binding": binding,
+        "group": group,
+        "receipt": {
+            **binding,
+            "receipt": {
+                "format": "glitnir.worker-exit/v1",
+                "method": "linux-cgroup-v2",
+                "job_id": job["id"],
+                "source_sha256": "a" * 64,
+                "cgroup": group,
+                "empty": True,
+            },
+        },
+        "group_empty": True,
+        "descendant_stopped": True,
+        "unrelated_alive": True,
+    }
+
+
+@pytest.fixture
+def worker_http_case(tmp_path):
+    """Use native authentication and leases on an isolated loopback API bridge."""
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    import httpx
+    from taskvalet.compute import JobRequest
+    from taskvalet.swarm_conformance import _Fixture
+
+    from .worker_exit import LocalAPI
+
+    with ExitStack() as stack:
+        fixture = _Fixture(tmp_path, "exitwire", stack)
+        api = LocalAPI(fixture, stack)
+        credential = fixture.auth.issue(
+            None, [fixture.project], role="compute_worker"
+        )
+        client = stack.enter_context(
+            httpx.Client(
+                base_url=api.url,
+                headers={"Authorization": "Bearer " + credential["token"]},
+            )
+        )
+        worker = str(uuid4())
+        response = client.post(
+            fixture.prefix + "/compute/workers",
+            json={
+                "worker_id": worker,
+                "environment": fixture.binding.environment,
+                "checker_sha256": fixture.binding.checker_sha256,
+                "max_seconds": 60,
+                "max_memory_mb": 4096,
+            },
+        )
+        assert response.is_success
+        import hashlib
+
+        source = "theorem sample : True := by trivial\n"
+        job = fixture.queue.submit(
+            fixture.project,
+            "fixture-client",
+            JobRequest.model_validate(
+                {
+                    "request_id": str(uuid4()),
+                    "kind": "glitnir.check/v1",
+                    "environment": fixture.binding.environment,
+                    "checker_sha256": fixture.binding.checker_sha256,
+                    "context_sha256": fixture.binding.context_sha256,
+                    "source": source,
+                    "source_sha256": hashlib.sha256(
+                        source.encode()
+                    ).hexdigest(),
+                    "path": fixture.binding.path,
+                    "timeout_seconds": 60,
+                    "memory_mb": 4096,
+                }
+            ),
+        )
+        lease = client.post(
+            fixture.prefix + f"/compute/workers/{worker}/claim", json={}
+        ).json()["lease"]
+        yield SimpleNamespace(
+            api=api,
+            client=client,
+            route=fixture.prefix + f"/compute/jobs/{job['id']}/heartbeat",
+            body={"worker_id": worker, "lease": lease},
+        )
+
+
+@pytest.fixture
+def ssh_binding_case():
+    """Use explicit synthetic public SSH-binding pins, never a real destination."""
+    return (
+        {
+            "host_id": "1" * 64,
+            "runner_id": "11111111-1111-4111-8111-111111111111",
+            "config_sha256": "2" * 64,
+        },
+        {
+            "host_id": "3" * 64,
+            "runner_id": "22222222-2222-4222-8222-222222222222",
+            "config_sha256": "4" * 64,
+        },
+    )
+
+
+@pytest.fixture
+def corrupt_recovery_stack(managed_trial, tmp_path):
+    """Corrupt a copy of the real ledger and retain all teardown callbacks."""
+    import shutil
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    from taskvalet.swarm_run import RunLedger
+
+    directory = tmp_path / "corrupt-ledger"
+    shutil.copytree(managed_trial.budget.ledger._directory, directory)
+    ledger = RunLedger(directory)
+    observed = []
+    stack = ExitStack()
+    stack.callback(lambda: observed.append("remaining_teardown_completed"))
+    stack.callback(ledger.cancel)
+    with ledger._path.open("r+b") as stream:
+        stream.write(b"INVALID-SQLITE!!")
+    return SimpleNamespace(stack=stack, observed=observed, path=ledger._path)
+
+
+@pytest.fixture
+def mixed_ssh_profile(managed_trial, ssh_binding_case):
+    """Use a schema-only synthetic descriptor, never installed-host evidence."""
+    from taskvalet.swarm_host.mixed_ssh_profile import MixedSSHProfile
+
+    budget = managed_trial.budget
+    snapshot = budget.ledger.snapshot()
+    document = {
+        "format": "taskvalet.mixed-ssh-profile/v1",
+        "execution": {
+            "ssh": ssh_binding_case[0],
+            "session": {"session_id": "33333333-3333-4333-8333-333333333333"},
+            "execution_id": "44444444-4444-4444-8444-444444444444",
+            "boot": snapshot["boot"],
+        },
+        "host_state_root": str(budget.host.root),
+        "service_preparation_root": "/var/lib/fixture/native-services",
+        "bundle_root": "/var/lib/fixture/native-bundle",
+        "preparation_sha256": "a" * 64,
+        "candidate_sha256": "b" * 64,
+        "spec": budget.spec.model_dump(mode="json"),
+        "lifetime": {
+            key: value
+            for key, value in snapshot.items()
+            if key == "boot" or key.endswith("_deadline")
+        },
+        "member_policies": {
+            member.name: "c" * 64 for member in budget.spec.members
+        },
+    }
+    import json
+
+    return MixedSSHProfile.model_validate_json(json.dumps(document))
+
+
+@pytest.fixture
+def shared_driver_context(mixed_ssh_profile, tmp_path):
+    """Schema-only original context; authenticated API admission is tested separately."""
+    from taskvalet.pool_models import MixedPoolProfile
+    from taskvalet.swarm_host.inventory import digest
+
+    origin = mixed_ssh_profile
+    catalog = MixedPoolProfile(
+        kind="mixed-swarm/v1",
+        mode="offline-rehearsal/v1",
+        name="fixture",
+        project=origin.spec.members[0].binding.project,
+        mapping_sha256="e" * 64,
+        preparation_sha256=origin.preparation_sha256,
+        candidate_sha256=origin.candidate_sha256,
+        run_spec_sha256=origin.spec.digest,
+        member_policies=origin.member_policies,
+        max_seconds=origin.spec.work_seconds,
+    )
+    directory = tmp_path / "driver"
+    directory.mkdir(mode=0o700)
+    value = {
+        "format": "taskvalet.mixed-driver-context/v1",
+        "execution_id": str(origin.execution.execution_id),
+        "project": catalog.project,
+        "origin": origin.model_dump(mode="json"),
+        "dispatch": {
+            "execution_id": str(origin.execution.execution_id),
+            "runner_id": str(origin.execution.ssh.runner_id),
+            "session_id": str(origin.execution.session.session_id),
+            "request_id": "55555555-5555-4555-8555-555555555555",
+            "profile_sha256": catalog.public()["sha256"],
+            "project": catalog.project,
+            "revision": 1,
+            "deadline": origin.lifetime.work_wall_deadline,
+        },
+        "services": origin.service_preparation_root,
+        "bundle": origin.bundle_root,
+        "directory": str(directory),
+        "work_wall_deadline": origin.lifetime.work_wall_deadline,
+        "work_monotonic_deadline": origin.lifetime.work_monotonic_deadline,
+        "units": catalog.unit_slots(),
+        "catalog": catalog.public(),
+    }
+    return {**value, "sha256": digest(value)}

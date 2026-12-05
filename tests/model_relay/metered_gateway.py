@@ -79,6 +79,9 @@ def fixture_package_digest(*, prepared_roots: Path | None = None) -> str:
             "managed_coordination.py",
             "linux_native.py",
             "linux_native_relay.py",
+            "worker_exit.py",
+            "linux_recovery.py",
+            "remote_qualification.py",
         ]
     ]
     from gimle.hugin.agent.session import Session
