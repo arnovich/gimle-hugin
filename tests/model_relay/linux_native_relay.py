@@ -108,6 +108,10 @@ def run(config: dict) -> None:
         clock=host_clock,
         prepared_roots=Path(config["prepared_roots"]),
     )
+    if "shared_context" in config:
+        from .shared_linux import clipped_clock
+
+        budget.clock = clipped_clock(config["shared_context"], host_clock)
     with ExitStack() as stack:
         providers, cores = {}, {}
         for member in spec.members:

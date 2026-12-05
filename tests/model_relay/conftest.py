@@ -680,13 +680,15 @@ def remote_trial_case(private_relay_path):
         calls=[], definitions=lambda: [{"name": "fixture-tool"}]
     )
     owner = SimpleNamespace(
+        shared=None,
         rpc_token="fixture-private-state-capability",
         trial=SimpleNamespace(
             roles={"a_hugin": ("hugin", "researcher")},
             members={"a_hugin": member},
         ),
         budget=SimpleNamespace(
-            ledger=SimpleNamespace(require_work=lambda **kwargs: None)
+            ledger=SimpleNamespace(require_work=lambda **kwargs: None),
+            clock=lambda: None,
         ),
     )
     with Endpoint(
@@ -1022,12 +1024,17 @@ def mixed_ssh_profile(managed_trial, ssh_binding_case):
 
 
 @pytest.fixture
-def shared_driver_context(mixed_ssh_profile, tmp_path):
+def shared_driver_context(mixed_ssh_profile, tmp_path, monkeypatch):
     """Schema-only original context; authenticated API admission is tested separately."""
     from taskvalet.pool_models import MixedPoolProfile
     from taskvalet.swarm_host.inventory import digest
 
     origin = mixed_ssh_profile
+    from taskvalet import lean_pool
+
+    monkeypatch.setattr(
+        lean_pool, "host_identity", lambda: origin.execution.ssh.host_id
+    )
     catalog = MixedPoolProfile(
         kind="mixed-swarm/v1",
         mode="offline-rehearsal/v1",
@@ -1066,3 +1073,402 @@ def shared_driver_context(mixed_ssh_profile, tmp_path):
         "catalog": catalog.public(),
     }
     return {**value, "sha256": digest(value)}
+
+
+@pytest.fixture
+def shared_linux_case(tmp_path, monkeypatch, request):
+    """Use real original claims/ledger and a clearly simulated Linux kernel."""
+    import hashlib
+    import os
+    import shutil
+    import sys
+    import tempfile
+    from dataclasses import asdict
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from taskvalet.pool_models import MixedPoolProfile
+    from taskvalet.swarm_host.inventory import Inventory, digest
+    from taskvalet.swarm_host.mixed_ssh_profile import MixedSSHProfile
+    from taskvalet.swarm_host.native_policy import native_pair_policy
+
+    from . import linux_native
+    from .coordination import CoordinationTrial
+    from .coordination_native import make_budget
+
+    case_root = Path(tempfile.mkdtemp(prefix="sl-", dir="/private/tmp"))
+    request.addfinalizer(lambda: shutil.rmtree(case_root))
+    with CoordinationTrial(case_root / "private" / "trial") as trial:
+        roots = []
+        for role, (runtime, _) in trial.roles.items():
+            record = {"member": role}
+            for side in ("frontend", "runtime"):
+                root = {
+                    "root": str(case_root / "roots" / (role + "-" + side)),
+                    "platform": "linux/amd64",
+                    "sha256": "a" * 64,
+                    "python": "/usr/bin/python3.12",
+                    "taskvalet_package": "/opt/site/taskvalet",
+                    "hugin_package": "/opt/site/gimle/hugin",
+                    "coding_binary": None,
+                }
+                if runtime == "coding" and side == "runtime":
+                    root["coding_binary"] = "/usr/bin/codex"
+                record[side] = root
+            roots.append(record)
+        prepared = case_root / "prepared.json"
+        prepared.write_text(json.dumps({"bindings": roots}))
+        prepared.chmod(0o600)
+        budget = make_budget(
+            trial,
+            prepare_only=True,
+            prepared_roots=prepared,
+            budget_micro_usd=2_000_000,
+        )
+        private, relay = trial.root.parent, case_root / "relay"
+        records = []
+        for binding in roots:
+            role = binding["member"]
+            member_private = private / role.replace("_", "-")
+            paths = {
+                "member": role,
+                "private": str(private),
+                "frontend_credential": str(member_private / "frontend.json"),
+                "runtime_credential": str(member_private / "runtime.json"),
+                "relay": str(relay),
+                "frontend_root": binding["frontend"]["root"],
+                "runtime_root": binding["runtime"]["root"],
+                "frontend_uid": 0,
+                "frontend_python": "/usr/bin/python3.12",
+            }
+            policy = native_pair_policy(
+                budget.spec,
+                role,
+                private=private,
+                frontend_credential=Path(paths["frontend_credential"]),
+                runtime_credential=Path(paths["runtime_credential"]),
+                relay=relay,
+                frontend_root=Path(paths["frontend_root"]),
+                runtime_root=Path(paths["runtime_root"]),
+                frontend_uid=0,
+            )
+            records.append(
+                {
+                    "member": role,
+                    "paths": paths,
+                    "policy": json.loads(json.dumps(asdict(policy))),
+                    "policy_sha256": policy.digest,
+                }
+            )
+        services = case_root / "services"
+        services.mkdir(mode=0o700)
+        (services / "service-pairs.json").write_text(json.dumps(records))
+        (services / "service-pairs.json").chmod(0o600)
+        snapshot = budget.ledger.snapshot()
+        origin = MixedSSHProfile.model_validate_json(
+            json.dumps(
+                {
+                    "format": "taskvalet.mixed-ssh-profile/v1",
+                    "execution": {
+                        "ssh": {
+                            "host_id": "1" * 64,
+                            "runner_id": str(uuid4()),
+                            "config_sha256": "2" * 64,
+                        },
+                        "session": {"session_id": str(uuid4())},
+                        "execution_id": str(uuid4()),
+                        "boot": snapshot["boot"],
+                    },
+                    "host_state_root": str(budget.host.root),
+                    "service_preparation_root": str(services),
+                    "bundle_root": str(case_root / "bundle"),
+                    "preparation_sha256": "b" * 64,
+                    "candidate_sha256": "c" * 64,
+                    "spec": budget.spec.model_dump(mode="json"),
+                    "lifetime": {
+                        k: v
+                        for k, v in snapshot.items()
+                        if k == "boot" or k.endswith("_deadline")
+                    },
+                    "member_policies": {
+                        r["member"]: r["policy_sha256"] for r in records
+                    },
+                }
+            )
+        )
+        catalog = MixedPoolProfile(
+            kind="mixed-swarm/v1",
+            mode="offline-rehearsal/v1",
+            name="fixture",
+            project="fixture_native",
+            mapping_sha256="d" * 64,
+            preparation_sha256=origin.preparation_sha256,
+            candidate_sha256=origin.candidate_sha256,
+            run_spec_sha256=budget.spec.digest,
+            member_policies=origin.member_policies,
+            max_seconds=300,
+        )
+        directory = case_root / "driver"
+        directory.mkdir(mode=0o700)
+        context = {
+            "format": "taskvalet.mixed-driver-context/v1",
+            "execution_id": str(origin.execution.execution_id),
+            "project": "fixture_native",
+            "origin": origin.model_dump(mode="json"),
+            "dispatch": {
+                "execution_id": str(origin.execution.execution_id),
+                "runner_id": str(origin.execution.ssh.runner_id),
+                "session_id": str(origin.execution.session.session_id),
+                "request_id": str(uuid4()),
+                "profile_sha256": catalog.public()["sha256"],
+                "project": "fixture_native",
+                "revision": 1,
+                "deadline": origin.lifetime.work_wall_deadline,
+            },
+            "services": str(services),
+            "bundle": origin.bundle_root,
+            "directory": str(directory),
+            "work_wall_deadline": origin.lifetime.work_wall_deadline,
+            "work_monotonic_deadline": origin.lifetime.work_monotonic_deadline,
+            "units": catalog.unit_slots(),
+            "catalog": catalog.public(),
+        }
+        context["sha256"] = digest(context)
+        checks = {
+            k: True
+            for k in (
+                "ipv6_blocked",
+                "direct_ip_blocked",
+                "private_hidden",
+                "relay_hidden",
+                "relay_connect_blocked",
+                "credential_loaded",
+                "tool_bridge_ready",
+                "distinct_network_namespace",
+                "loopback_only",
+                "host_listener_blocked",
+            )
+        }
+        starts = []
+
+        class Kernel:
+            """Simulate kernel operations only; guarded task API calls remain real."""
+
+            def __init__(self, ledger, **kwargs):
+                self.ledger = ledger
+
+            def start(self, label, args, properties, *, seconds):
+                unit = (
+                    "tv-swarm-"
+                    + budget.spec.digest[:20]
+                    + "-"
+                    + label
+                    + ".service"
+                )
+                Inventory(self.ledger).unit(
+                    unit, {"arguments": args, "properties": properties}
+                )
+                starts.append((label, args, properties, seconds))
+                if label in {"guardian", "relay"}:
+                    (private / (label + ".ready")).write_text(
+                        json.dumps(
+                            {"ready": True}
+                            if label == "guardian"
+                            else {
+                                "incarnation": owner[0].relay_incarnation,
+                                "run": budget.spec.run_id
+                                + ":"
+                                + budget.spec.package_sha256,
+                            }
+                        )
+                    )
+                else:
+                    output = Path(
+                        next(
+                            p[len("StandardOutput=file:") :]
+                            for p in properties
+                            if p.startswith("StandardOutput=file:")
+                        )
+                    )
+                    if label.startswith("front-"):
+                        output.write_text(json.dumps({"port": 43191}))
+                    else:
+                        role = next(
+                            r
+                            for r in trial.roles
+                            if hashlib.sha256(r.encode()).hexdigest()[:16]
+                            == label.removeprefix("native-")
+                        )
+                        wire = json.dumps(checks) + "\n"
+                        if "runpy.run_module" in args[-1]:
+                            while (action := trial.next_step(role)) is not None:
+                                trial.members[role].invoke_with_id(
+                                    str(uuid4()), action[0], action[1]
+                                )
+                            wire += json.dumps({"review_observed": True}) + "\n"
+                        output.write_text(wire)
+                return unit, True
+
+            def properties(self, unit, **kwargs):
+                return {
+                    "LoadState": "loaded",
+                    "ActiveState": (
+                        "active"
+                        if unit.endswith(
+                            ("-guardian.service", "-relay.service")
+                        )
+                        else "inactive"
+                    ),
+                    "MainPID": (
+                        str(os.getpid())
+                        if unit.endswith(
+                            ("-guardian.service", "-relay.service")
+                        )
+                        else "0"
+                    ),
+                    "ControlPID": "0",
+                }
+
+        owner = []
+        monkeypatch.setattr(linux_native, "LinuxHost", Kernel)
+        monkeypatch.setattr(linux_native, "inspect_root", lambda root: None)
+        monkeypatch.setattr(linux_native, "unix_reachable", lambda path: True)
+        monkeypatch.setattr(
+            linux_native, "process_identity", lambda pid: "fixture-process"
+        )
+        monkeypatch.setattr(linux_native, "host_clock", budget.clock)
+        monkeypatch.setattr(
+            linux_native,
+            "sys",
+            SimpleNamespace(platform="linux", executable=sys.executable),
+        )
+        monkeypatch.setattr(
+            linux_native,
+            "os",
+            SimpleNamespace(
+                geteuid=lambda: 0,
+                getpid=os.getpid,
+                readlink=lambda path: "fixture-host-net",
+            ),
+        )
+        from taskvalet import lean_pool
+
+        monkeypatch.setattr(lean_pool, "host_identity", lambda: "1" * 64)
+        yield SimpleNamespace(
+            trial=trial,
+            budget=budget,
+            context=context,
+            prepared=prepared,
+            starts=starts,
+            checks=checks,
+            owner=owner,
+            services=services,
+            catalog=catalog,
+        )
+
+
+@pytest.fixture
+def shared_guardian_case(managed_trial, shared_driver_context, monkeypatch):
+    """Use actual ledger/receipts with explicitly simulated signalling and worker exit."""
+    import time
+    from dataclasses import asdict
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from taskvalet.mixed_systemd import MixedSystemdHost
+    from taskvalet.swarm_host import fixture_services, linux
+    from taskvalet.swarm_host.inventory import Inventory
+    from taskvalet.swarm_host.notebook_profile import save_private
+
+    from . import shared_linux
+
+    c = managed_trial
+    c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
+    ledger = c.budget.ledger
+    inventory = Inventory(ledger)
+    for label in ("controller", "relay", "guardian"):
+        inventory.unit(inventory.prefix + label + ".service", {})
+    policy = next(m for m in c.budget.spec.members if m.max_jobs)
+    job = str(uuid4())
+    inventory.job(
+        job,
+        policy.name,
+        {
+            "binding": asdict(policy.binding),
+            "compute_binding": policy.compute_binding.model_dump(mode="json"),
+            "source_sha256": "a" * 64,
+        },
+    )
+    directory = Path(shared_driver_context["directory"])
+    config = {
+        "shared_context": shared_driver_context,
+        "spec": c.budget.spec.model_dump(mode="json"),
+        "initial_snapshot": ledger.snapshot(),
+        "ledger": str(ledger._directory),
+        "compute_db": str(c.trial.root / "compute.sqlite3"),
+        "boot": c.budget.clock().boot,
+        "controller_pid": 123,
+        "controller_start": "original",
+        "ready": str(directory / "guardian.ready"),
+        "receipt": str(directory / "cleanup.json"),
+    }
+    save_private(
+        directory / "linux-summary.json",
+        {
+            "selected_only": True,
+            "owner_queue_unchanged": True,
+            "cross_team_reuse": True,
+            "native_members": 5,
+            "model_spend_micro_usd": 0,
+            "formal_verification": False,
+            "remote_qualified": False,
+        },
+    )
+    ledger.cancel()
+    events = []
+    monkeypatch.setattr(linux, "host_clock", c.budget.clock)
+    monkeypatch.setattr(linux, "process_identity", lambda pid: "original")
+    monkeypatch.setattr(
+        linux.LinuxHost,
+        "stop",
+        lambda self, unit, **kwargs: events.append(("stop", unit)),
+    )
+
+    def cancel(spec, path, item, timeout):
+        assert ("stop", inventory.prefix + "controller.service") in events
+        events.append(("cancel", item["id"]))
+
+    monkeypatch.setattr(fixture_services, "cancel_until", cancel)
+
+    def stop(self, bound, *, stop_guardian=True):
+        assert not stop_guardian
+        assert (ledger._directory / "dispatch-fenced").exists()
+        receipt = self._result()
+        complete = receipt.cleanup.complete
+        events.append(("shared-stop", complete))
+        return {"jobs_stopped": complete, "accounting_reconciled": complete}
+
+    monkeypatch.setattr(MixedSystemdHost, "stop", stop)
+    progress = [0.0]
+    base_mono, base_wall = time.monotonic(), time.time()
+
+    def advance(seconds):
+        progress[0] += 1000
+
+    monkeypatch.setattr(
+        shared_linux,
+        "time",
+        SimpleNamespace(
+            monotonic=lambda: base_mono + progress[0],
+            time=lambda: base_wall + progress[0],
+            sleep=advance,
+        ),
+    )
+    return SimpleNamespace(
+        config=config,
+        directory=directory,
+        events=events,
+        job=job,
+        compute_db=Path(config["compute_db"]),
+        ledger=ledger,
+    )

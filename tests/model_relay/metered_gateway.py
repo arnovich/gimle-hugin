@@ -82,6 +82,8 @@ def fixture_package_digest(*, prepared_roots: Path | None = None) -> str:
             "worker_exit.py",
             "linux_recovery.py",
             "remote_qualification.py",
+            "shared_linux.py",
+            "shared_linux_attachment.py",
         ]
     ]
     from gimle.hugin.agent.session import Session

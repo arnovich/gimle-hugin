@@ -31,3 +31,31 @@ the CLI's own sandbox. No protection check is disabled to make the fixture pass.
 Remote Linux installation, physical isolation/egress, shared host recovery,
 reboot/power-loss and unknown-lease qualification remain outstanding. This work
 neither deploys the implementation nor authorizes a live campaign or paid model.
+
+## Shared Linux harness
+
+The Linux qualification adapter now attaches to the same admitted shared context,
+canonical ledger and original five participant journals. A private, independently
+pinned checkpoint of the unused synthetic fixture crosses the controller fork;
+restoration refuses changed database state rather than enrolling replacement
+identities or repairing missing authority. A durable attachment intent forbids a
+second attempt. This checkpoint mechanism is restricted to the disposable
+conformance fixture and is not a live Task026 credential export.
+
+The exact inventory is thirteen services: controller, guardian, relay and five
+frontend/runtime pairs. Each native runtime performs its isolation probe inside
+its own service before starting the native client. There are no additional probe
+services. Both work clock domains retain the earlier shared admission cutoff,
+and the guardian retains only the original cleanup lifetime. The independent
+guardian fences dispatch before stopping the controller, confirms its exit before
+cancelling original jobs, and publishes the final receipt after cleanup. Missing
+job state remains unconfirmed and is never recreated as an empty queue.
+
+Offline regressions exercise the real guarded Taskvalet handoff with simulated
+Linux service boundaries, exact inventory, unchanged owner queue, selected-only
+eligibility and cross-team reuse. They also cover private attachment integrity,
+deadline clipping, duplicate attachment, readiness without native calls, missing
+databases and guardian-owned receipts. These checks do not qualify real systemd,
+namespace isolation, egress, worker exit or remote-host recovery. The previous
+qualification input archive must be rebuilt from the reviewed new commits before
+any later bounded host qualification.
