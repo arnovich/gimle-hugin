@@ -330,6 +330,38 @@ def test_deadline_model_repeats_read_only_work_on_its_exact_claim(
     )
 
 
+def test_shared_deadline_reaches_review_before_existing_native_idle_hold(
+    shared_deadline_trial, managed_trial
+):
+    """Shared deadline planning finishes bounded work before its OS-process hold."""
+    trial = managed_trial.trial
+    role = "a_hugin"
+    bindings = dict(trial.bindings)
+    actions = []
+    for _ in range(5):
+        step = shared_deadline_trial.next_step(role)
+        if step is None:
+            break
+        name, arguments = step
+        actions.append(name)
+        result = trial.members[role].invoke_result(name, arguments)
+        assert not result["is_error"], result
+    assert actions == [
+        "taskvalet_compute_submit",
+        "taskvalet_lemma_export",
+        "taskvalet_lemma_publish",
+        "taskvalet_result",
+    ]
+    assert trial.fixture.synthetic_jobs == 1
+    assert (
+        trial.fixture.service.detail(trial.fixture.project, trial.tasks[role])[
+            "stage"
+        ]
+        == "review"
+    )
+    assert trial.bindings == bindings
+
+
 @pytest.mark.parametrize("fault_evidence_case", ["deadline"], indirect=True)
 def test_deadline_during_startup_cannot_count_as_active_model_stop(
     fault_evidence_case,

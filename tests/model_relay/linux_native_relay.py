@@ -56,9 +56,12 @@ class RemoteTrial:
         """Use only that member's scripted action after observing prior feedback."""
         if role != self.role:
             raise ValueError("Wrong synthetic planning member")
-        if self.config.get("scenario") == "deadline":
-            # Keep the actual native model/tool loop active until the original
-            # cutoff, without publishing work or exhausting its call limit.
+        if (
+            self.config.get("scenario") == "deadline"
+            and "shared_context" not in self.config
+        ):
+            # Standalone deadline work remains read-only. Shared rehearsals
+            # finish bounded work before their existing native-process hold.
             member = next(
                 m for m in self.config["spec"]["members"] if m["name"] == role
             )

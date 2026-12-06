@@ -705,6 +705,39 @@ def remote_trial_case(private_relay_path):
 
 
 @pytest.fixture
+def shared_deadline_trial(private_relay_path, managed_trial):
+    """Use actual coordination planning through authenticated private IPC."""
+    from types import SimpleNamespace
+
+    from taskvalet.swarm_host.ipc import Endpoint
+
+    from .linux_native import LinuxNativeController
+    from .linux_native_relay import RemoteTrial
+
+    managed_trial.admit()
+    owner = SimpleNamespace(
+        shared=None,
+        rpc_token="fixture-private-state-capability",
+        trial=managed_trial.trial,
+        budget=managed_trial.budget,
+    )
+    with Endpoint(
+        private_relay_path,
+        lambda envelope: LinuxNativeController.state_message(owner, envelope),
+    ):
+        yield RemoteTrial(
+            {
+                "state_socket": str(private_relay_path),
+                "state_token": owner.rpc_token,
+                "scenario": "deadline",
+                "shared_context": {"fixture": True},
+                "spec": managed_trial.budget.spec.model_dump(mode="json"),
+            },
+            "a_hugin",
+        )
+
+
+@pytest.fixture
 def fault_evidence_case(request):
     """Provide clearly synthetic receipts for fault-assertion unit tests."""
     from types import SimpleNamespace
