@@ -526,6 +526,69 @@ def test_missing_job_database_keeps_cleanup_unconfirmed(shared_guardian_case):
     assert not any(e[0] == "cancel" for e in c.events)
 
 
+@pytest.mark.parametrize(
+    "shared_guardian_case", ["real-zero-job"], indirect=True
+)
+def test_zero_job_cancel_hands_receipt_from_guardian_to_supervisor(
+    shared_guardian_case,
+):
+    """Use actual shared cleanup and publication; simulate only kernel signals."""
+    import time
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from taskvalet.mixed_runner import verify_driver_context
+    from taskvalet.mixed_systemd import MixedSystemdHost
+    from taskvalet.pool_models import MixedPoolProfile
+    from taskvalet.swarm_host.linux import host_clock
+    from taskvalet.swarm_host.notebook_profile import save_private
+
+    from .shared_linux import shared_guardian
+
+    c = shared_guardian_case
+    context = c.config["shared_context"]
+    origin = verify_driver_context(context)
+    catalog = MixedPoolProfile.model_validate(
+        {k: v for k, v in context["catalog"].items() if k != "sha256"}
+    )
+    save_private(c.directory / "driver-context.json", context)
+    execution = SimpleNamespace(
+        origin=origin,
+        directory=c.directory,
+        catalog=catalog,
+        state={
+            "id": context["execution_id"],
+            "profile": context["catalog"],
+            "launch_intent": True,
+        },
+        cleanup_clock=host_clock,
+    )
+    backend = MixedSystemdHost(execution)
+    at = host_clock()
+    bound = {
+        "monotonic": at.monotonic + 5,
+        "wall": at.wall + 5,
+        "ceiling_monotonic": time.monotonic() + 5,
+        "ceiling_wall": time.time() + 5,
+    }
+    before = c.ledger.snapshot()
+    guardian = "tv-swarm-" + origin.spec.digest[:20] + "-guardian.service"
+    first = backend.stop(bound)
+    assert not first["jobs_stopped"]
+    assert ("stop", guardian) not in c.events
+    shared_guardian(c.config)
+    assert ("stop", guardian) not in c.events
+    assert Path(c.config["receipt"]).exists()
+    assert backend._result().cleanup.complete
+    final = backend.stop(bound)
+    assert final["jobs_stopped"] and final["accounting_reconciled"]
+    assert ("stop", guardian) in c.events
+    assert all(not u["active"] and u["cgroup_empty"] for u in final["units"])
+    after = c.ledger.snapshot()
+    assert after["calls"] == before["calls"] == 0
+    assert all(after[k] == before[k] for k in before if "deadline" in k)
+
+
 def test_shared_readiness_has_no_native_calls_or_jobs(shared_linux_case):
     """The inline probes use the same thirteen services without running either model loop."""
     from taskvalet.swarm_host.inventory import Inventory

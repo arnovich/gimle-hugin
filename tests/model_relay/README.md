@@ -304,3 +304,13 @@ handoffs, selection and cross-team reuse after attachment. The first producer is
 also tested through a real Hugin Session with deterministic completions: four
 synthetic calls reach Review with no further call. These are isolated protocol
 checks, with no paid provider or formal proof-verification claim.
+
+## Independent cancellation receipt handoff
+
+The zero-job cancellation regression uses the actual shared guardian, canonical
+cleanup and execution-bound receipt reader, with only kernel signalling and unit
+observations simulated. The supervisor leaves the guardian alive until it saves
+the independent cleanup receipt and driver result. Only then can it stop the
+guardian and confirm terminal cleanup. Missing or invalid receipts retain
+uncertainty even when every unit has exited; polling never renews the original
+cutoff. This offline regression does not qualify the remote five-scenario run.

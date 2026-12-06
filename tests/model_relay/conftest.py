@@ -1368,7 +1368,9 @@ def shared_linux_case(tmp_path, monkeypatch, request):
 
 
 @pytest.fixture
-def shared_guardian_case(managed_trial, shared_driver_context, monkeypatch):
+def shared_guardian_case(
+    managed_trial, shared_driver_context, monkeypatch, request
+):
     """Use actual ledger/receipts with explicitly simulated signalling and worker exit."""
     import time
     from dataclasses import asdict
@@ -1390,15 +1392,19 @@ def shared_guardian_case(managed_trial, shared_driver_context, monkeypatch):
         inventory.unit(inventory.prefix + label + ".service", {})
     policy = next(m for m in c.budget.spec.members if m.max_jobs)
     job = str(uuid4())
-    inventory.job(
-        job,
-        policy.name,
-        {
-            "binding": asdict(policy.binding),
-            "compute_binding": policy.compute_binding.model_dump(mode="json"),
-            "source_sha256": "a" * 64,
-        },
-    )
+    real_cleanup = getattr(request, "param", None) == "real-zero-job"
+    if not real_cleanup:
+        inventory.job(
+            job,
+            policy.name,
+            {
+                "binding": asdict(policy.binding),
+                "compute_binding": policy.compute_binding.model_dump(
+                    mode="json"
+                ),
+                "source_sha256": "a" * 64,
+            },
+        )
     directory = Path(shared_driver_context["directory"])
     config = {
         "shared_context": shared_driver_context,
@@ -1448,7 +1454,30 @@ def shared_guardian_case(managed_trial, shared_driver_context, monkeypatch):
         events.append(("shared-stop", complete))
         return {"jobs_stopped": complete, "accounting_reconciled": complete}
 
-    monkeypatch.setattr(MixedSystemdHost, "stop", stop)
+    if real_cleanup:
+        monkeypatch.setattr(MixedSystemdHost, "_same_host", lambda self: None)
+        monkeypatch.setattr(
+            linux.LinuxHost,
+            "properties",
+            lambda *a, **k: {"LoadState": "loaded"},
+        )
+
+        def units(self, *args):
+            guardian = inventory.prefix + "guardian.service"
+            active = ("stop", guardian) not in events
+            return [
+                {
+                    "slot_id": slot,
+                    "unit": unit,
+                    "active": active and unit == guardian,
+                    "cgroup_empty": not (active and unit == guardian),
+                }
+                for slot, unit in self.execution.catalog.unit_slots().items()
+            ]
+
+        monkeypatch.setattr(MixedSystemdHost, "_units", units)
+    else:
+        monkeypatch.setattr(MixedSystemdHost, "stop", stop)
     progress = [0.0]
     base_mono, base_wall = time.monotonic(), time.time()
 
