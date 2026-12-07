@@ -320,3 +320,60 @@ the independent cleanup receipt and driver result. Only then can it stop the
 guardian and confirm terminal cleanup. Missing or invalid receipts retain
 uncertainty even when every unit has exited; polling never renews the original
 cutoff. This offline regression does not qualify the remote five-scenario run.
+
+## Separate local TLS API
+
+`test_tls_transport.py` runs the actual runner and participant tool/worker APIs
+against a separate Uvicorn process with a private test CA and fresh synthetic
+SQLite stores. The explicit `TASK004_NATIVE_TRANSPORT=1` opt-in also drives all
+five pinned native clients with fake providers over that TLS boundary. Default
+in-process tests remain unchanged. The API child and its request/evidence sizes
+are bounded; teardown stops only its retained process handle.
+
+`test_tls_cleanup.py` restores an original member journal in a separate canceller
+process after controller exit, preserves unrelated jobs, and refuses missing or
+unreachable job evidence. It does not claim Linux service cleanup. Archive
+restoration has a pinned v2 TLS variant; host namespace routing and explicit API
+watchdog ownership are still prerequisites to another host package. No test here spends model
+budget, deploys a service or launches a live campaign.
+
+## Private archive TLS continuation
+
+`test_archive_tls.py` preserves original participant run IDs, credentials,
+assignments, claims and ledger lifetime through the private v2 attachment. It
+completes the scripted five-member handoff against the independent TLS API and
+synthetic worker, without starting another API process. The v1 in-process archive
+continues through its existing tests.
+
+The same tests exercise `shared_guardian` with simulated kernel stops and actual
+TLS job cancellation. They check controller-stop ordering, unrelated-job
+preservation, unchanged pending journals, transport startup refusal and cleanup
+uncertainty for missing/changed trust or unavailable API. Original cutoff checks
+include reopening pinned clients. This is local software integration evidence;
+existing Linux namespace/socket restrictions remain unchanged and still require
+a separately prepared pinned API route before a host package can be ready.
+
+## Private Unix control route and administrative completion
+
+`test_private_api_route.py` uses a fixed-target opaque byte forwarder: TLS still
+terminates at the original private-CA API. Controller/guardian clients use real
+HTTP transport over Unix sockets, without an IP connect route. Archive restore
+pins socket inode, owner metadata, original run scope, CA and origin. Nothing
+starts a replacement API or changes the native service catalog/network policy.
+
+The independent supervisor owns API and forwarder child handles, absolute
+startup deadlines, scope acknowledgement and terminal receipts. Three explicit
+administrative process records supplement the thirteen native slots. Work
+cleanup and coordinator terminal reporting precede administrative shutdown;
+combined completion also checks child exits, socket removal and the saved work
+receipt. Parent loss, deadline expiry and API/forwarder failure are bounded and
+cannot mint successful work or a replacement lease. Stale supervision fences the
+same original run. The separate mutable-heartbeat tests reproduce publication
+interleavings and retain private-file and deadline checks.
+
+The opt-in native test exercises five actual Hugin/Codex clients with fake
+providers and verifies the coding-agent sandbox cannot connect to the control
+socket. Other tests cover restored tool flows, pending/lost responses and the
+shared guardian with simulated kernel stops. This is local composition evidence;
+installed Linux mount/network namespaces, service ownership and host cleanup
+remain separate qualification gates. No model budget is spent.

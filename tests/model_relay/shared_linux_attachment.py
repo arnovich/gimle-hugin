@@ -34,10 +34,12 @@ def export_attachment(
     import hashlib
 
     from .coordination import ROLES
+    from .shared_tls_attachment import transport_descriptor
 
     f = trial.fixture
+    transport = transport_descriptor(f, budget)
     if (
-        f.origin != "https://conformance.example"
+        (transport is None and f.origin != "https://conformance.example")
         or f.project != "fixture_native"
         or f.root != trial.root
         or set(trial.roles) != set(ROLES)
@@ -99,6 +101,16 @@ def export_attachment(
             for name, p in trial.participants.items()
         },
     }
+    if transport is not None:
+        value["format"] = "task004.shared-linux-attachment/v2"
+        value["transport"] = transport
+        value["fixture"]["worker_authorization"] = f.worker_client.headers[
+            "Authorization"
+        ]
+        for saved in value["participants"].values():
+            saved["run_id"] = json.loads(
+                _private_bytes(Path(saved["journal"]), 1024**2)
+            )["run_id"]
     _exclusive_json(path, value)
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -139,10 +151,17 @@ def restore_attachment(
         "trial",
         "participants",
     }
+    network = data.get("format") == "task004.shared-linux-attachment/v2"
+    if network:
+        fields.add("transport")
     origin = verify_driver_context(context)
     if (
         set(data) != fields
-        or data["format"] != "task004.shared-linux-attachment/v1"
+        or data["format"]
+        not in {
+            "task004.shared-linux-attachment/v1",
+            "task004.shared-linux-attachment/v2",
+        }
         or data["spec_sha256"] != origin.spec.digest
     ):
         raise RunRefused(
@@ -183,13 +202,27 @@ def restore_attachment(
     trial = CoordinationTrial.__new__(CoordinationTrial)
     trial.root, trial.stack, trial.roles = root, ExitStack(), ROLES
     try:
-        f = _Fixture.__new__(_Fixture)
+        if network:
+            from .shared_tls_attachment import (
+                AttachedTLSFixture,
+                validate_original_route,
+            )
+
+            validate_original_route(data["transport"], root, origin)
+            f = AttachedTLSFixture(root, trial.stack, data["transport"])
+            trial.attachment_reference = {
+                "path": str(path),
+                "sha256": expected_sha256,
+            }
+        else:
+            f = _Fixture.__new__(_Fixture)
         trial.fixture = f
         f.root, f.stack, f.project = root, trial.stack, "fixture_native"
-        f.prefix, f.origin = (
-            "/api/v1/projects/fixture_native",
-            "https://conformance.example",
-        )
+        if not network:
+            f.prefix, f.origin = (
+                "/api/v1/projects/fixture_native",
+                "https://conformance.example",
+            )
         f.auth = Credentials(root / "access.sqlite3", "fixture-owner")
         f.store = SQLiteStore(f.project, "", root / "tasks.sqlite3")
         f.service = TaskService(
@@ -200,7 +233,8 @@ def restore_attachment(
         )
         f.queue = ComputeQueue(root / "compute.sqlite3")
         f.service.compute = f.queue
-        f.app = create_app(f.service, auth=f.auth, public_origin=f.origin)
+        if not network:
+            f.app = create_app(f.service, auth=f.auth, public_origin=f.origin)
         f.binding = origin.spec.members[0].compute_binding
         if f.binding is None or any(
             m.compute_binding != f.binding for m in origin.spec.members
@@ -212,6 +246,19 @@ def restore_attachment(
             0,
             {},
         )
+        if network:
+            authorization = data["fixture"]["worker_authorization"]
+            principal = f.auth.authenticate(
+                authorization.removeprefix("Bearer ")
+            )
+            if principal.role != "compute_worker":
+                raise RunRefused("Original synthetic worker credential differs")
+            f.worker_client = f.client(
+                {
+                    "token": authorization.removeprefix("Bearer "),
+                    "actor": principal.actor,
+                }
+            )
         for name in (
             "sources",
             "declarations",
@@ -232,11 +279,20 @@ def restore_attachment(
                 raise RunRefused("Original participant journal changed")
             if not saved["authorization"].startswith("Bearer "):
                 raise RunRefused("Synthetic participant transport refused")
+            if network:
+                from .shared_tls_attachment import original_journal
+
+                original_journal(data, member)
             if json.loads(_private_bytes(journal, 1024**2)).get("pending"):
                 raise RunRefused(
                     "Reconcile original pending work before attachment"
                 )
-            client = f.client({"token": saved["authorization"][7:]})
+            client = f.client(
+                {
+                    "token": saved["authorization"][7:],
+                    "actor": member.binding.actor,
+                }
+            )
             participant = Participant(client, journal, compute=f.binding)
             if (
                 AssignmentBinding.from_task(

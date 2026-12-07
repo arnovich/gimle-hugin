@@ -438,6 +438,16 @@ class LinuxNativeController:
         }
         if self.shared:
             guardian["shared_context"] = self.shared.context
+            from .tls_fixture import TLSFixture
+
+            reference = getattr(self.trial, "attachment_reference", None)
+            if isinstance(self.trial.fixture, TLSFixture):
+                if reference is None:
+                    raise RunRefused(
+                        "Shared TLS guardian requires its pinned attachment"
+                    )
+                guardian["job_transport"] = "fixture-tls/v1"
+                guardian["network_attachment"] = reference
         relay = {
             "spec": self.budget.spec.model_dump(mode="json"),
             "ledger": str(self.budget.ledger._directory),
