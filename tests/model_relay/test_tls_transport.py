@@ -1,13 +1,23 @@
 """Actual TLS wire transport retains the original participant and worker contracts."""
 
 import hashlib
+import importlib
 import os
 import sys
 
 import httpx
 import pytest
-from taskvalet.models import TaskError
-from taskvalet.worker import read_journal
+
+try:
+    importlib.import_module("taskvalet")
+except ModuleNotFoundError as error:
+    if error.name != "taskvalet":
+        raise
+    pytest.skip(
+        "Optional Taskvalet SDK is not installed", allow_module_level=True
+    )
+TaskError = importlib.import_module("taskvalet.models").TaskError
+read_journal = importlib.import_module("taskvalet.worker").read_journal
 
 
 def test_participant_and_worker_use_separate_tls_api(tls_trial, monkeypatch):

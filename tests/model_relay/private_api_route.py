@@ -32,7 +32,48 @@ RESERVE = 4.0
 
 def read_json(path: Path) -> dict:
     """Read bounded private control metadata without following a replacement link."""
+    if not is_published(path):
+        raise RunRefused("Private control metadata is not published")
     return json.loads(_private_bytes(path, 16384))
+
+
+def is_published(path: Path) -> bool:
+    """Require a private completion marker before consuming immutable metadata."""
+    marker = path.with_name(path.name + ".ready")
+    try:
+        info = marker.lstat()
+    except FileNotFoundError:
+        return False
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.getuid()
+        or info.st_nlink != 1
+        or info.st_mode & 0o077
+        or info.st_size != 0
+    ):
+        raise RunRefused("Private control publication marker refused")
+    return True
+
+
+def publish_json(path: Path, value: dict) -> None:
+    """Announce an exclusive immutable document only after its payload is durable."""
+    _exclusive_json(path, value)
+    directory = os.open(
+        path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    )
+    try:
+        os.fsync(directory)
+        marker = path.with_name(path.name + ".ready")
+        descriptor = os.open(
+            marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600
+        )
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def digest(path: Path) -> str:
@@ -244,7 +285,7 @@ class ControlRouteOwner:
             "ceiling_wall": at_wall + seconds,
         }
         path = self.directory / "config.json"
-        _exclusive_json(path, config)
+        publish_json(path, config)
         self._scope = None
         self._work_sha = None
         self._inventory = None
@@ -272,7 +313,7 @@ class ControlRouteOwner:
         }
         try:
             cutoff = time.monotonic() + min(10, seconds - RESERVE)
-            while not Path(self.reference["path"]).exists():
+            while not is_published(Path(self.reference["path"])):
                 if (
                     self.process.poll() is not None
                     or time.monotonic() >= cutoff
@@ -328,7 +369,7 @@ class ControlRouteOwner:
                     "API route is already bound to another original scope"
                 )
         else:
-            _exclusive_json(path, value)
+            publish_json(path, value)
         self._scope = {"path": str(path), "sha256": digest(path)}
         cutoff = min(
             time.monotonic() + 2, self._inventory["ceiling_monotonic"] - RESERVE
@@ -360,7 +401,7 @@ class ControlRouteOwner:
             raise RunRefused(
                 "Only owned fixture children support failure injection"
             )
-        _exclusive_json(
+        publish_json(
             self.directory / "fault.json",
             {
                 "nonce": read_json(self.directory / "config.json")["nonce"],
@@ -372,7 +413,7 @@ class ControlRouteOwner:
         """Stop only through the original supervisor; loss never manufactures a receipt."""
         stop = self.directory / "stop.json"
         if not stop.exists() and self.process.poll() is None:
-            _exclusive_json(
+            publish_json(
                 stop,
                 {
                     "nonce": read_json(self.directory / "config.json")["nonce"],
@@ -590,7 +631,7 @@ async def forward(config: dict) -> None:
     server = await asyncio.start_unix_server(accept, str(path), limit=65536)
     path.chmod(0o600)
     info = path.lstat()
-    _exclusive_json(
+    publish_json(
         root / "api-route/socket-ready.json",
         {
             "pid": os.getpid(),
@@ -660,7 +701,7 @@ def supervise(config: dict, descriptor: int) -> None:
         cutoff = min(
             config["ceiling_monotonic"] - RESERVE, time.monotonic() + 8
         )
-        while not (directory / "socket-ready.json").exists():
+        while not is_published(directory / "socket-ready.json"):
             if (
                 any(p.poll() is not None for p in processes.values())
                 or time.monotonic() >= cutoff
@@ -681,9 +722,10 @@ def supervise(config: dict, descriptor: int) -> None:
             "ceiling_monotonic": config["ceiling_monotonic"],
             "ceiling_wall": config["ceiling_wall"],
         }
-        _exclusive_json(directory / "owner.json", inventory)
+        publish_json(directory / "owner.json", inventory)
         owner_sha = digest(directory / "owner.json")
         previous = (time.monotonic(), time.time())
+        fault_seen = False
         while True:
             now = (time.monotonic(), time.time())
             if now[0] < previous[0] or now[1] < previous[1]:
@@ -703,7 +745,7 @@ def supervise(config: dict, descriptor: int) -> None:
                 reason = "deadline"
                 break
             fault = directory / "fault.json"
-            if fault.exists():
+            if not fault_seen and is_published(fault):
                 value = read_json(fault)
                 if (
                     value["nonce"] != config["nonce"]
@@ -711,9 +753,9 @@ def supervise(config: dict, descriptor: int) -> None:
                 ):
                     raise RunRefused("Owned fixture failure scope differs")
                 processes[value["role"]].terminate()
-                fault.unlink()
+                fault_seen = True
             scope = directory / "scope.json"
-            if scope.exists():
+            if is_published(scope):
                 current = digest(scope)
                 value = read_json(scope)
                 if (
@@ -739,7 +781,7 @@ def supervise(config: dict, descriptor: int) -> None:
                 },
             )
             stop = directory / "stop.json"
-            if stop.exists():
+            if is_published(stop):
                 value = read_json(stop)
                 if (
                     value["nonce"] != config["nonce"]
@@ -778,7 +820,7 @@ def supervise(config: dict, descriptor: int) -> None:
                 path.unlink()
                 removed = True
         if inventory is not None:
-            _exclusive_json(
+            publish_json(
                 directory / "result.json",
                 {
                     "format": "task004.api-route-cleanup/v1",

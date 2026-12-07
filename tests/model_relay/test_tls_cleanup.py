@@ -1,6 +1,7 @@
 """Independent local processes retain exact original network cleanup authority."""
 
 import hashlib
+import importlib
 import json
 import select
 import subprocess
@@ -8,7 +9,22 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
-from .tls_fixture import fixture_environment, isolated_command
+import pytest
+
+try:
+    importlib.import_module("taskvalet")
+except ModuleNotFoundError as error:
+    if error.name != "taskvalet":
+        raise
+    pytest.skip(
+        "Optional Taskvalet SDK is not installed", allow_module_level=True
+    )
+fixture_environment = importlib.import_module(
+    ".tls_fixture", __package__
+).fixture_environment
+isolated_command = importlib.import_module(
+    ".tls_fixture", __package__
+).isolated_command
 
 
 def test_independent_network_canceller_after_controller_exit(tls_child_context):

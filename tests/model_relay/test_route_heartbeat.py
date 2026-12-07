@@ -1,13 +1,24 @@
 """Fresh heartbeat reads tolerate atomic publication without trusting old authority."""
 
+import importlib
 import os
 from pathlib import Path
 
 import pytest
-from taskvalet.swarm_host.notebook_profile import save_private
-from taskvalet.swarm_run import RunRefused
 
-from . import private_api_route as route
+try:
+    importlib.import_module("taskvalet")
+except ModuleNotFoundError as error:
+    if error.name != "taskvalet":
+        raise
+    pytest.skip(
+        "Optional Taskvalet SDK is not installed", allow_module_level=True
+    )
+save_private = importlib.import_module(
+    "taskvalet.swarm_host.notebook_profile"
+).save_private
+RunRefused = importlib.import_module("taskvalet.swarm_run").RunRefused
+route = importlib.import_module(".private_api_route", __package__)
 
 
 def test_opened_old_heartbeat_reopens_current_path(heartbeat_case, monkeypatch):

@@ -1,5 +1,6 @@
 """Private control routing preserves end-to-end TLS and original process ownership."""
 
+import importlib
 import json
 import socket
 import subprocess
@@ -8,6 +9,15 @@ import time
 
 import httpx
 import pytest
+
+try:
+    importlib.import_module("taskvalet")
+except ModuleNotFoundError as error:
+    if error.name != "taskvalet":
+        raise
+    pytest.skip(
+        "Optional Taskvalet SDK is not installed", allow_module_level=True
+    )
 
 pytestmark = pytest.mark.parametrize("managed_trial", ["routed"], indirect=True)
 

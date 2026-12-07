@@ -1,14 +1,25 @@
 """Pinned archive restoration and guardian cancellation cross the actual TLS API."""
 
+import importlib
 import json
 
 import httpx
 import pytest
-from taskvalet.models import TaskError
-from taskvalet.swarm_host.inventory import Inventory
-from taskvalet.swarm_run import RunRefused
 
-from .shared_linux_attachment import restore_attachment
+try:
+    importlib.import_module("taskvalet")
+except ModuleNotFoundError as error:
+    if error.name != "taskvalet":
+        raise
+    pytest.skip(
+        "Optional Taskvalet SDK is not installed", allow_module_level=True
+    )
+TaskError = importlib.import_module("taskvalet.models").TaskError
+Inventory = importlib.import_module("taskvalet.swarm_host.inventory").Inventory
+RunRefused = importlib.import_module("taskvalet.swarm_run").RunRefused
+restore_attachment = importlib.import_module(
+    ".shared_linux_attachment", __package__
+).restore_attachment
 
 pytestmark = pytest.mark.parametrize("managed_trial", ["tls"], indirect=True)
 
