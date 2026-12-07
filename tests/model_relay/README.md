@@ -1,5 +1,11 @@
 # Task004 offline model-relay fixtures
 
+Current installed-host observations, exact historical pins, reusable test evidence
+and remaining remote-lifecycle limits are recorded in
+[the shared-runner support index](../../docs/design/004-shared-runner-lifecycle.md#saved-installed-host-observation-and-consolidation).
+The dated sections below retain their original incremental scope; they are not
+blanket current qualification statements.
+
 This directory contains pure protocol fixtures, Hugin transport unit tests and
 explicitly opt-in native runtime tests. Relay tests start local fake listeners;
 only the opt-in native tests execute real Hugin/Codex model/tool loops. All model replies,
