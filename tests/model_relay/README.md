@@ -1,5 +1,11 @@
 # Task004 offline model-relay fixtures
 
+Current installed-host observations, exact historical pins, reusable test evidence
+and remaining remote-lifecycle limits are recorded in
+[the shared-runner support index](../../docs/design/004-shared-runner-lifecycle.md#saved-installed-host-observation-and-consolidation).
+The dated sections below retain their original incremental scope; they are not
+blanket current qualification statements.
+
 This directory contains pure protocol fixtures, Hugin transport unit tests and
 explicitly opt-in native runtime tests. Relay tests start local fake listeners;
 only the opt-in native tests execute real Hugin/Codex model/tool loops. All model replies,
@@ -277,3 +283,40 @@ read-only knowledge requests on the exact claim; an earlier startup-only cutoff
 is retained as a failed case. See the latest installed conformance results in
 [the preparation plan](../../docs/design/004-mixed-host-preparation.md). Real
 Glitnir worker-exit and remote profile qualification remain separate gates.
+# Controller namespace preparation (Task004)
+
+The managed host creates the private relay mountpoint before starting its
+controller. A shared Linux controller accepts that directory only when it is a
+private, canonical, empty directory. Standalone trials retain exclusive creation;
+existing contents never authorize a restart. Namespace bootstrap testing and
+validation timing run without providers before preparing another rehearsal.
+
+## Shared fixture worker registration recovery
+
+The shared-controller attachment now restores each verified, idle participant
+registration through the existing Taskvalet API. Reconstructing the fixture service
+also reconstructs its process-local worker registry; authentication and an active
+claim alone do not authorize a research publication. Registration restores the same
+worker identity after validating the original claim. It does not enroll
+an actor, issue a credential, change queue ranks or start another host lifetime.
+Pending journal writes remain a refusal requiring separate reconciliation.
+The pending check and registration are serialized under the journal lock; this
+path never invokes automatic replay, including when a write appears after the
+initial assignment check.
+
+Regression coverage reproduces the lost-registry publication HTTP 403 and the
+subsequent Review HTTP 409. It then verifies publication, all five Review
+handoffs, selection and cross-team reuse after attachment. The first producer is
+also tested through a real Hugin Session with deterministic completions: four
+synthetic calls reach Review with no further call. These are isolated protocol
+checks, with no paid provider or formal proof-verification claim.
+
+## Independent cancellation receipt handoff
+
+The zero-job cancellation regression uses the actual shared guardian, canonical
+cleanup and execution-bound receipt reader, with only kernel signalling and unit
+observations simulated. The supervisor leaves the guardian alive until it saves
+the independent cleanup receipt and driver result. Only then can it stop the
+guardian and confirm terminal cleanup. Missing or invalid receipts retain
+uncertainty even when every unit has exited; polling never renews the original
+cutoff. This offline regression does not qualify the remote five-scenario run.

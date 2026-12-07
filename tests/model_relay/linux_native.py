@@ -31,7 +31,7 @@ from taskvalet.swarm_host.native_policy import native_pair_policy
 from taskvalet.swarm_host.native_roots import RuntimeBinding, inspect_root
 from taskvalet.swarm_host.native_runtime import RuntimeConfig, entry_command
 from taskvalet.swarm_member import AssignmentBinding
-from taskvalet.swarm_run import RunRefused
+from taskvalet.swarm_run import RunLedger, RunRefused
 
 from .coordination import CoordinationTrial
 from .coordination_native import make_budget
@@ -44,6 +44,20 @@ NATIVE_DIAGNOSTIC_SETUP = "import json as _diag_json\nimport sys\n\ndef _native_
 
 
 HELD_SCENARIOS = frozenset({"cancel", "controller-loss", "deadline"})
+
+
+def prepare_relay_directory(path: Path, *, shared: bool) -> None:
+    """Adopt only an empty private mountpoint prepared for this shared controller."""
+    if path != path.resolve():
+        raise RunRefused("Prepared relay directory must not use a path alias")
+    try:
+        path.mkdir(mode=0o700)
+    except FileExistsError:
+        if not shared:
+            raise
+        RunLedger._check_private(path, directory=True)
+        if any(path.iterdir()):
+            raise RunRefused("Prepared shared relay directory must be empty")
 
 
 def diagnostic_command(python: str, site: str) -> list[str]:
@@ -165,7 +179,13 @@ class LinuxNativeController:
     """Compose existing controls around five synthetic native claims and roots."""
 
     def __init__(
-        self, trial: CoordinationTrial, prepared: Path, scenario: str
+        self,
+        trial: CoordinationTrial,
+        prepared: Path,
+        scenario: str,
+        *,
+        shared_context: dict | None = None,
+        original_budget: Any = None,
     ) -> None:
         """Verify supplied immutable roots before preparing one canonical ledger."""
         if sys.platform != "linux" or os.geteuid() != 0:
@@ -184,21 +204,52 @@ class LinuxNativeController:
             for root in (binding.frontend, binding.runtime):
                 inspect_root(root)
         self.bindings = {b.member: b for b in bindings}
-        self.budget = make_budget(
-            trial,
-            prepare_only=True,
-            clock=host_clock,
-            run_id=trial.root.parent.parent.name,
-            budget_micro_usd=2_000_000,
-            prepared_roots=prepared,
-            work_seconds=30 if scenario == "deadline" else 300,
-            cleanup_seconds=60 if scenario == "deadline" else 360,
-        )
-        self.linux = LinuxHost(self.budget.ledger)
+        self.shared = None
+        if shared_context is not None:
+            from .metered_gateway import fixture_package_digest
+            from .shared_linux import CatalogHost, SharedLinuxRun
+
+            if (
+                original_budget is None
+                or original_budget.prepared_roots != prepared
+                or fixture_package_digest(prepared_roots=prepared)
+                != original_budget.spec.package_sha256
+                or any(
+                    member.binding != trial.bindings[member.name]
+                    for member in original_budget.spec.members
+                )
+            ):
+                raise RunRefused(
+                    "Shared Linux preparation or original claims changed"
+                )
+            self.shared = SharedLinuxRun(shared_context, original_budget)
+            self.budget = self.shared.budget(original_budget)
+            self.linux = CatalogHost(
+                self.shared,
+                LinuxHost(self.budget.ledger, clock=self.budget.clock),
+            )
+        else:
+            if original_budget is not None:
+                raise RunRefused(
+                    "An original budget requires shared dispatch context"
+                )
+            self.budget = make_budget(
+                trial,
+                prepare_only=True,
+                clock=host_clock,
+                run_id=trial.root.parent.parent.name,
+                budget_micro_usd=2_000_000,
+                prepared_roots=prepared,
+                work_seconds=30 if scenario == "deadline" else 300,
+                cleanup_seconds=60 if scenario == "deadline" else 360,
+            )
+            self.linux = LinuxHost(self.budget.ledger)
         self.inventory = Inventory(self.budget.ledger)
         self.private = trial.root.parent
         self.relay_dir = self.private.parent / "relay"
-        self.relay_dir.mkdir(mode=0o700)
+        if self.shared:
+            self._verify_shared_paths()
+        prepare_relay_directory(self.relay_dir, shared=self.shared is not None)
         self.rpc_token = secrets.token_urlsafe(32)
         self.relay_incarnation = str(uuid4())
         self.guardian_incarnation = str(uuid4())
@@ -206,7 +257,7 @@ class LinuxNativeController:
         self.broker = MemberBroker(
             self.budget.ledger,
             self.budget.tokens,
-            clock=host_clock,
+            clock=self.budget.clock,
             native_readiness=self.readiness,
         )
         for role in trial.roles:
@@ -214,7 +265,8 @@ class LinuxNativeController:
                 role, trial.participants[role], trial.fixture.binding
             )
             trial.members[role].provider = BrokerProvider(self, role)
-        self.budget.host.submit(self.budget.spec.run_id, rehearsal=True)
+        if self.shared is None:
+            self.budget.host.submit(self.budget.spec.run_id, rehearsal=True)
         self.canary = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.canary.bind(("127.0.0.1", 0))
         self.canary.listen(16)
@@ -231,14 +283,73 @@ class LinuxNativeController:
             Endpoint(self.relay_dir / "tools.sock", self.tool_message)
         )
 
+    def _verify_shared_paths(self) -> None:
+        """Use exactly the policy and root paths sealed into shared preparation."""
+        from dataclasses import asdict
+
+        from taskvalet.swarm_host.mixed_ssh_profile import _document
+
+        records = _document(
+            Path(self.shared.context["services"]), "service-pairs.json"
+        )
+        if len(records) != 5 or {r["member"] for r in records} != set(
+            self.trial.roles
+        ):
+            raise RunRefused("Shared service preparation has different members")
+        for record in records:
+            role = record["member"]
+            binding = self.bindings[role]
+            private = self.private / role.replace("_", "-")
+            expected = {
+                "private": str(self.private),
+                "frontend_credential": str(private / "frontend.json"),
+                "runtime_credential": str(private / "runtime.json"),
+                "relay": str(self.relay_dir),
+                "frontend_root": binding.frontend.root,
+                "runtime_root": binding.runtime.root,
+                "frontend_uid": 0,
+                "frontend_python": binding.frontend.python,
+            }
+            if any(record["paths"].get(k) != v for k, v in expected.items()):
+                raise RunRefused(
+                    "Shared service paths differ from pinned preparation"
+                )
+            policy = native_pair_policy(
+                self.budget.spec,
+                role,
+                private=self.private,
+                frontend_credential=private / "frontend.json",
+                runtime_credential=private / "runtime.json",
+                relay=self.relay_dir,
+                frontend_root=Path(binding.frontend.root),
+                runtime_root=Path(binding.runtime.root),
+                frontend_uid=0,
+            )
+            if (
+                record["policy_sha256"] != policy.digest
+                or record["policy_sha256"]
+                != self.shared.origin.member_policies[role]
+                or record["policy"] != json.loads(json.dumps(asdict(policy)))
+            ):
+                raise RunRefused("Shared native policy changed")
+
     def dispatch(self, role: str, request_id: str, body: dict) -> dict:
         """Retain the original broker's receipt, exact claim and job commit guards."""
+        if self.shared:
+            self.shared.validate_current()
         return self.broker.dispatch(
             role, self.budget.tokens[role], "invoke", request_id, body
         )
 
+    def work_remaining(self, maximum: float) -> float:
+        """Keep every Linux work wait inside the same original shared cutoff."""
+        shared = getattr(self, "shared", None)
+        return min(maximum, shared.remaining()) if shared else maximum
+
     def tool_message(self, envelope: dict) -> object:
         """Record native tool feedback only after authenticated broker commit."""
+        if self.shared:
+            self.shared.validate_current()
         role = envelope["member"]
         token = self.budget.tokens.get(role)
         if not token or not hmac.compare_digest(token, envelope["token"]):
@@ -268,10 +379,12 @@ class LinuxNativeController:
             or not hmac.compare_digest(envelope["token"], self.rpc_token)
         ):
             raise RunRefused("Synthetic planning capability refused")
+        if self.shared:
+            self.shared.validate_current()
         role = envelope["member"]
         if role not in self.trial.roles:
             raise RunRefused("Unknown synthetic member")
-        self.budget.ledger.require_work(clock=host_clock)
+        self.budget.ledger.require_work(clock=self.budget.clock)
         if envelope["action"] == "claim":
             try:
                 current = self.trial.participants[role].call(
@@ -323,6 +436,8 @@ class LinuxNativeController:
             "ready": str(self.private / "guardian.ready"),
             "receipt": str(self.private / "guardian-cleanup.json"),
         }
+        if self.shared:
+            guardian["shared_context"] = self.shared.context
         relay = {
             "spec": self.budget.spec.model_dump(mode="json"),
             "ledger": str(self.budget.ledger._directory),
@@ -336,11 +451,17 @@ class LinuxNativeController:
             "scenario": self.scenario,
             "receipt": str(self.private / "relay-result.json"),
         }
+        if self.shared:
+            relay["shared_context"] = self.shared.context
         for label, config in (("guardian", guardian), ("relay", relay)):
             path = self.private / (label + ".json")
             save(path, config)
             module = (
-                "taskvalet.swarm_host.fixture_services"
+                (
+                    "tests.model_relay.shared_linux"
+                    if self.shared
+                    else "taskvalet.swarm_host.fixture_services"
+                )
                 if label == "guardian"
                 else "tests.model_relay.linux_native_relay"
             )
@@ -362,7 +483,12 @@ class LinuxNativeController:
                 "ReadWritePaths="
                 + str(self.private)
                 + " "
-                + str(self.relay_dir),
+                + str(self.relay_dir)
+                + (
+                    " " + self.shared.context["directory"]
+                    if self.shared
+                    else ""
+                ),
                 "KillMode=control-group",
                 (
                     "TimeoutStopSec=0.5"
@@ -376,12 +502,22 @@ class LinuxNativeController:
                 "StandardError=journal",
                 "UnsetEnvironment=ANTHROPIC_API_KEY OPENAI_API_KEY HTTP_PROXY HTTPS_PROXY ALL_PROXY",
             ]
-            unit, fresh = self.linux.start(label, args, properties, seconds=360)
+            snapshot = self.budget.ledger.snapshot()
+            seconds = (
+                snapshot["cleanup_monotonic_deadline"] - host_clock().monotonic
+                if label == "guardian"
+                else self.work_remaining(360)
+            )
+            unit, fresh = self.linux.start(
+                label, args, properties, seconds=seconds
+            )
             if not fresh:
                 raise RunRefused(
                     "Never restart an uncertain independent service"
                 )
-            wait_for(lambda: Path(config["ready"]).is_file(), 10)
+            wait_for(
+                lambda: Path(config["ready"]).is_file(), self.work_remaining(10)
+            )
             state = self.linux.properties(unit)
             pid = int(state["MainPID"])
             start = process_identity(pid)
@@ -424,7 +560,11 @@ class LinuxNativeController:
         runtime_config = RuntimeConfig(
             member=policy,
             spec_sha256=self.budget.spec.digest,
-            deadline=self.budget.ledger.snapshot()["work_monotonic_deadline"],
+            deadline=(
+                self.shared.context["work_monotonic_deadline"]
+                if getattr(self, "shared", None)
+                else self.budget.ledger.snapshot()["work_monotonic_deadline"]
+            ),
             model_url=f"http://127.0.0.1:43191/members/{role}/v1",
             tool_url=f"http://127.0.0.1:43191/members/{role}/tools",
             model_token=config.model_token,
@@ -464,9 +604,9 @@ class LinuxNativeController:
                 "StandardOutput=file:" + str(output),
                 "StandardError=journal",
             ],
-            seconds=300,
+            seconds=self.work_remaining(300),
         )
-        wait_for(lambda: output.stat().st_size > 0, 10)
+        wait_for(lambda: output.stat().st_size > 0, self.work_remaining(10))
         probe = private / "isolation.json"
         probe.touch(mode=0o600)
         if not unix_reachable(str(self.relay_dir / "model.sock")):
@@ -515,6 +655,16 @@ class LinuxNativeController:
             "\nchecks['tool_bridge_ready']=bool(HTTPTools(config.tool_url,config.tool_token).definitions())"
             "\nprint(json.dumps(checks),flush=True);assert all(checks.values())"
         )
+        if getattr(self, "shared", None):
+            return self._shared_member(
+                role,
+                binding,
+                pair,
+                private,
+                code,
+                runtime_config.deadline,
+                readiness_only=readiness_only,
+            )
         probe_unit, _ = self.linux.start(
             "probe-" + label,
             [binding.runtime.python, "-I", "-B", "-S", "-c", code],
@@ -603,6 +753,101 @@ class LinuxNativeController:
                 "Native completion did not independently reach Review"
             )
         return result
+
+    def _shared_member(
+        self,
+        role,
+        binding,
+        pair,
+        private,
+        probe_code,
+        deadline,
+        *,
+        readiness_only: bool,
+    ) -> dict:
+        """Probe and run in the same native service, never in an extra unit."""
+        output = private / "runtime-result.json"
+        output.touch(mode=0o600)
+        arguments = diagnostic_command(binding.runtime.python, "/opt/site")
+        arguments[-1] = probe_code + (
+            "\n" + arguments[-1] if not readiness_only else ""
+        )
+        label = hashlib.sha256(role.encode()).hexdigest()[:16]
+        unit, fresh = self.linux.start(
+            "native-" + label,
+            arguments,
+            [
+                *pair.runtime_properties,
+                "StandardOutput=file:" + str(output),
+                "StandardError=journal",
+            ],
+            seconds=self.work_remaining(300),
+        )
+        if not fresh:
+            raise RunRefused("Never restart an uncertain shared native member")
+        if self.scenario in HELD_SCENARIOS:
+            state = self.linux.properties(unit)
+            pid = int(state.get("MainPID", "0"))
+            start = process_identity(pid)
+            if state.get("ActiveState") != "active" or pid <= 0 or not start:
+                raise RunRefused("Held shared native worker is not running")
+            save(
+                self.private / "holding.json",
+                {
+                    "unit": unit,
+                    "pid": pid,
+                    "start": start,
+                    "armed_monotonic": time.monotonic(),
+                    "deadline": deadline,
+                },
+            )
+
+        def stopped():
+            state = self.linux.properties(unit)
+            return (
+                state.get("ActiveState") in {"inactive", "failed"}
+                and state.get("MainPID") == "0"
+            )
+
+        wait_for(stopped, self.work_remaining(305))
+        records = [json.loads(line) for line in output.read_text().splitlines()]
+        expected = {
+            "ipv6_blocked",
+            "direct_ip_blocked",
+            "private_hidden",
+            "relay_hidden",
+            "relay_connect_blocked",
+            "credential_loaded",
+            "tool_bridge_ready",
+            "distinct_network_namespace",
+            "loopback_only",
+            "host_listener_blocked",
+        }
+        if (
+            not records
+            or set(records[0]) != expected
+            or any(v is not True for v in records[0].values())
+        ):
+            raise RunRefused("Shared native worker isolation probe failed")
+        if readiness_only:
+            if len(records) != 1:
+                raise RunRefused("Readiness unexpectedly started native work")
+            return {
+                "runtime": self.trial.roles[role][0],
+                "readiness_only": True,
+                "checks": records[0],
+                "native_started": False,
+            }
+        if (
+            len(records) != 2
+            or not records[1].get("review_observed")
+            or self.trial.fixture.service.detail(
+                self.trial.fixture.project, self.trial.tasks[role]
+            )["stage"]
+            != "review"
+        ):
+            raise RunRefused("Shared native completion did not reach Review")
+        return {**records[1], "isolation_checks": records[0]}
 
     def run(self, *, readiness_only: bool = False) -> dict:
         """Execute prescribed native conversations, retain real evidence and then fence."""

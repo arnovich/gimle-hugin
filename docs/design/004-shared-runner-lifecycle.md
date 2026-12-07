@@ -28,6 +28,92 @@ loopback with nonlocal socket and DNS denial; provider keys are removed. A secon
 outer macOS sandbox is not layered around the check because it prevents applying
 the CLI's own sandbox. No protection check is disabled to make the fixture pass.
 
-Remote Linux installation, physical isolation/egress, shared host recovery,
-reboot/power-loss and unknown-lease qualification remain outstanding. This work
-neither deploys the implementation nor authorizes a live campaign or paid model.
+The saved installed-host observation below adds exact-profile Linux installation,
+physical isolation and scoped recovery evidence. Complete networked remote-host
+qualification remains outstanding; reboot/power-loss and unknown-lease support
+remain unqualified. This work neither deploys the implementation nor authorizes
+a live campaign or paid model.
+
+## Shared Linux harness
+
+The Linux qualification adapter now attaches to the same admitted shared context,
+canonical ledger and original five participant journals. A private, independently
+pinned checkpoint of the unused synthetic fixture crosses the controller fork;
+restoration refuses changed database state rather than enrolling replacement
+identities or repairing missing authority. A durable attachment intent forbids a
+second attempt. This checkpoint mechanism is restricted to the disposable
+conformance fixture and is not a live Task026 credential export.
+
+The exact inventory is thirteen services: controller, guardian, relay and five
+frontend/runtime pairs. Each native runtime performs its isolation probe inside
+its own service before starting the native client. There are no additional probe
+services. Both work clock domains retain the earlier shared admission cutoff,
+and the guardian retains only the original cleanup lifetime. The independent
+guardian fences dispatch before stopping the controller, confirms its exit before
+cancelling original jobs, and publishes the final receipt after cleanup. Missing
+job state remains unconfirmed and is never recreated as an empty queue.
+
+Offline regressions exercise the real guarded Taskvalet handoff with simulated
+Linux service boundaries, exact inventory, unchanged owner queue, selected-only
+eligibility and cross-team reuse. They also cover private attachment integrity,
+deadline clipping, duplicate attachment, readiness without native calls, missing
+databases and guardian-owned receipts. These offline checks do not qualify real
+systemd, namespace isolation, egress, worker exit or remote-host recovery. The
+separately pinned installed observation below supplies only the specific host
+evidence it records. Changed preparation inputs require new pins; old receipts
+and consumed run state remain unchanged.
+
+## Saved installed-host observation and consolidation
+
+The isolated SSH/Hetzner Linux rehearsal passed its five specified synthetic
+scenarios with actual native engines: normal handoff, early cancellation,
+controller loss, deadline after completed work, and settled-response/dispatch/
+report reply loss. Normal ran three Hugin members and two Codex members. All five
+passed the exact ten-key isolation probe in their own native service, reached
+Review and retained original attribution. Cross-team evidence reuse unlocked only
+the selected follow-up and preserved the owner's queue.
+
+The receipt pins Hugin fixture `d6b8d89e6ddc24349e181cb2740e538bd6f863b9`, Hugin
+runtime `cb77afc836a4c277a6c5aa8a9437814c2f9f192c` (`0.2.1.dev268`), Taskvalet
+`99c96d82fba5c96d5d124ecd51d0ce97cfc95fcf` and Codex
+`0.171.0-alpha.13.2`. The plan digest is
+`d6ea39168819e351b732c0a4e9931a345bd6ac80431bc3773defd73ee2293b55`;
+the detailed evidence-index digest is
+`7077f3f00eb288c60e99b3bb90be3220cddcb2154a1145751ff4ffa0b628a636`.
+The private raw reports remain operator-retained, not packaged credentials or
+an admission capability. The full pin and support table is maintained in
+Taskvalet's `docs/mixed-runner-evidence.md`.
+
+There were 29 settled synthetic model calls, 145 microUSD of synthetic exposure,
+three completed synthetic jobs and zero actual model spend. All 65 catalog slots
+and three administrative cgroups were empty. Independent acknowledgements and
+receipt validation establish completion despite the watchdog's retained stopping
+fence marker. Checker and provider outputs were synthetic, not Lean proof results.
+
+The engines, installed roots and kernel isolation ran on the real host. The
+control API used authenticated production transactions through an in-process test
+transport; deployed HTTP/TLS/SSH lifecycle was not qualified. The deadline held
+the original process after Review, rather than blocking a provider call. The
+uncertain case retained a confirmed charge, rather than unknown provider usage.
+
+Existing `test_managed_coordination.py` regressions cover explicit member restore,
+receipt replay, unknown tool delivery and owned-child stopping.
+`test_hugin_transport.py` covers session-scoped rebinding and refusal of an unbound
+managed session. `test_native_bootstrap.py` covers committed tool receipts after a
+lost reply. Match these unchanged components to saved evidence before adding any
+new host case; a changed outer package hash alone does not require repeating it.
+Tracked Hugin runtime source is unchanged from the saved runtime commit above;
+generated version metadata and rebuilt wheel byte pins remain separate.
+
+The consolidation checks these fixtures with main's historical research/compute
+compatibility changes in Taskvalet. Its combined source needs its own project
+hooks, full tests, native fake-provider conformance and normal PR CI. Passing those
+checks does not transfer the old host receipt to a new artifact/profile.
+Preserve old wheels, pins, journals, uncertainty and cutoffs for any operator
+rollback; never restart a consumed run or grant a restored member authority
+implicitly. No deployment is part of this source consolidation.
+
+Real selected-profile local/remote qualification still needs an evidence map and
+any uncovered integration checks. Keep reboot/power-loss unsupported unless
+explicitly scoped; a source support gate alone does not impose a destructive
+owner-acceptance test. Paid models and owner acceptance remain separate.
