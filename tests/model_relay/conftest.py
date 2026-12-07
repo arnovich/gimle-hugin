@@ -25,6 +25,126 @@ def managed_trial(coordination_trial):
 
 
 @pytest.fixture
+def tls_trial(tmp_path):
+    """Use a separate local TLS API process with only synthetic project authority."""
+    from .coordination import CoordinationTrial
+    from .tls_fixture import TLSFixture
+
+    with CoordinationTrial(
+        tmp_path / "tls-trial", fixture_factory=TLSFixture
+    ) as trial:
+        yield trial
+
+
+@pytest.fixture
+def tls_managed_trial(tls_trial):
+    """Keep the same managed contract while all fixture API clients use real TLS."""
+    from .managed_coordination import ManagedCoordination
+
+    with ManagedCoordination(tls_trial) as managed:
+        yield managed
+
+
+@pytest.fixture
+def tls_pool_case(tls_trial):
+    """One actual TLS runner registration and synthetic execution without host launch."""
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from taskvalet.pool_models import MixedPoolProfile
+
+    f = tls_trial.fixture
+    key = f.auth.issue(None, [f.project], role="compute_runner")
+    client = f.client(key)
+    runner, session = str(uuid4()), str(uuid4())
+    profile = MixedPoolProfile(
+        kind="mixed-swarm/v1",
+        mode="offline-rehearsal/v1",
+        name="tls-pool",
+        project=f.project,
+        mapping_sha256="1" * 64,
+        preparation_sha256="2" * 64,
+        candidate_sha256="3" * 64,
+        run_spec_sha256="4" * 64,
+        member_policies={name: "5" * 64 for name in tls_trial.roles},
+        max_seconds=60,
+    )
+    prefix = f.prefix + "/compute"
+    response = client.post(
+        prefix + "/pool-runners",
+        json={
+            "runner_id": runner,
+            "session_id": session,
+            "host_id": "6" * 64,
+            "name": "fixture",
+            "profiles": [profile.model_dump(mode="json")],
+        },
+    )
+    response.raise_for_status()
+    response = f.owner.post(
+        prefix + "/pools",
+        json={
+            "request_id": str(uuid4()),
+            "runner_id": runner,
+            "profile_sha256": profile.public()["sha256"],
+            "seconds": 60,
+        },
+    )
+    response.raise_for_status()
+    view = response.json()
+    path = prefix + f"/pool-runners/{runner}/executions/{view['id']}"
+    body = {
+        "request_id": str(uuid4()),
+        "session_id": session,
+        "expected_revision": view["revision"],
+        "profile_sha256": profile.public()["sha256"],
+    }
+    return SimpleNamespace(
+        fixture=f,
+        client=client,
+        key=key,
+        runner=runner,
+        session=session,
+        profile=profile,
+        execution=view,
+        path=path,
+        dispatch=body,
+    )
+
+
+@pytest.fixture
+def tls_child_context(tls_managed_trial, tmp_path):
+    """Pin one original synthetic member for separate submit/cancel processes."""
+    from uuid import uuid4
+
+    from taskvalet.swarm_host.notebook_profile import save_private
+
+    managed = tls_managed_trial
+    managed.admit()
+    role = "a_hugin"
+    actor = managed.trial.bindings[role].actor
+    key = tmp_path / "agent-key.json"
+    save_private(key, managed.trial.fixture.credentials_by_actor[actor])
+    context = tmp_path / "child-context.json"
+    value = {
+        "ledger": str(managed.budget.ledger._directory),
+        "spec_sha256": managed.budget.spec.digest,
+        "boot": managed.status()["boot"],
+        "member": role,
+        "tokens": managed.budget.tokens,
+        "credential": str(key),
+        "journal": str(managed.trial.participants[role]._path),
+        "ca_file": str(managed.trial.fixture.ca_file),
+        "ca_sha256": managed.trial.fixture.ca_sha256,
+        "request_id": str(uuid4()),
+        "source": managed.trial.sources[role],
+        "result": str(tmp_path / "child-result.json"),
+    }
+    save_private(context, value)
+    return managed, context, value
+
+
+@pytest.fixture
 def relay_examples() -> dict:
     """Load the explicitly synthetic protocol examples."""
     path = Path(__file__).parent / "fixtures" / "conversations.json"

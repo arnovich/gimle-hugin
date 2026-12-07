@@ -11,6 +11,8 @@ import hashlib
 import json
 import signal
 import sys
+import threading
+import time
 from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,7 +38,7 @@ from .coordination_native import run_native_trial
 
 
 def run_bound_native_trial(
-    context: dict, managed: Any, workspace: Path
+    context: dict, managed: Any, workspace: Path, *, native_clients: bool = True
 ) -> dict:
     """Use the exact original actors, claims and ledger in the reference driver."""
     origin = verify_driver_context(context)
@@ -53,9 +55,21 @@ def run_bound_native_trial(
             "Native driver cannot replace its original assignment run"
         )
     open_driver_run(context, clock=managed.budget.clock)
-    report = run_native_trial(
-        managed.trial, workspace, management=managed, shared_context=context
-    )
+    if native_clients:
+        report = run_native_trial(
+            managed.trial, workspace, management=managed, shared_context=context
+        )
+    else:
+        managed.attach_shared(context)
+        trial = managed.trial
+        for role in trial.roles:
+            while (step := trial.next_step(role)) is not None:
+                result = trial.members[role].invoke_result(*step)
+                if result["is_error"]:
+                    raise ValueError("Scripted network coordination failed")
+        report = trial.report()
+        report["native_runs"] = {}
+        report["managed_cleanup"] = managed.cancel()
     snapshot = managed.budget.ledger.snapshot()
     summary = {
         "selected_only": report["selected_only"],
@@ -94,12 +108,18 @@ def run_bound_native_trial(
 
 
 def run_shared_native_flow(
-    managed: Any, workspace: Path, monkeypatch: Any
+    managed: Any,
+    workspace: Path,
+    monkeypatch: Any,
+    *,
+    network: bool = False,
+    native_clients: bool = True,
 ) -> dict:
     """Exercise the unmodified shared runner loop through an authenticated local API."""
     workspace.mkdir(mode=0o700)
     f = managed.trial.fixture
-    f.service.pools = PoolStore(workspace / "pools.sqlite3")
+    if not network:
+        f.service.pools = PoolStore(workspace / "pools.sqlite3")
     credential = f.auth.issue(None, [f.project], role="compute_runner")
     runner_client = f.client(credential)
     runner_id = str(uuid4())
@@ -146,7 +166,15 @@ def run_shared_native_flow(
         credential_file=workspace / "unused-real-credential.json",
         state=workspace / "runner",
         mixed_profiles=[mapping],
+        ca_file=f.ca_file if network else None,
+        expected_ca_sha256=(
+            hashlib.sha256(f.ca_file.read_bytes()).hexdigest()
+            if network
+            else None
+        ),
     )
+    if network:
+        save_private(config.credential_file, {**credential, "url": f.origin})
     config.state.mkdir(mode=0o700)
     executions, reports, requests, handlers, starts = [], [], [], {}, []
     native_reports = []
@@ -204,7 +232,12 @@ def run_shared_native_flow(
             starts.append(context["execution_id"])
             managed.budget.ledger.begin_rehearsal(clock=managed.budget.clock)
             native_reports.append(
-                run_bound_native_trial(context, managed, workspace / "native")
+                run_bound_native_trial(
+                    context,
+                    managed,
+                    workspace / "native",
+                    native_clients=native_clients,
+                )
             )
             self.result = MixedDriverResult.model_validate_json(
                 (Path(context["directory"]) / "driver-result.json").read_bytes()
@@ -304,17 +337,19 @@ def run_shared_native_flow(
     monkeypatch.setattr(
         pool_runner, "host_identity", lambda: binding["host_id"]
     )
-    monkeypatch.setattr(pool_runner, "credential_headers", lambda *a: {})
+    if not network:
+        monkeypatch.setattr(pool_runner, "credential_headers", lambda *a: {})
     monkeypatch.setattr(pool_runner, "MixedHostExecution", NativeExecution)
-    monkeypatch.setattr(
-        pool_runner,
-        "httpx",
-        SimpleNamespace(
-            Client=SharedHTTP,
-            HTTPStatusError=httpx.HTTPStatusError,
-            HTTPError=httpx.HTTPError,
-        ),
-    )
+    if not network:
+        monkeypatch.setattr(
+            pool_runner,
+            "httpx",
+            SimpleNamespace(
+                Client=SharedHTTP,
+                HTTPStatusError=httpx.HTTPStatusError,
+                HTTPError=httpx.HTTPError,
+            ),
+        )
     monkeypatch.setattr(
         pool_runner,
         "signal",
@@ -322,14 +357,77 @@ def run_shared_native_flow(
             signal=signals, SIGTERM=signal.SIGTERM, SIGINT=signal.SIGINT
         ),
     )
-    pool_runner._run_locked(config)
+    owner_stop = threading.Event()
+    owner_errors = []
+
+    def owner_control():
+        """Use actual TLS requests to admit once and stop at the committed terminal report."""
+        cutoff = time.monotonic() + 90
+        try:
+            while not owner_stop.is_set() and time.monotonic() < cutoff:
+                if not executions:
+                    response = f.owner.get(f.prefix + "/compute/pool-runners")
+                    response.raise_for_status()
+                    if any(
+                        r["runner_id"] == runner_id
+                        for r in response.json()["runners"]
+                    ):
+                        response = f.owner.post(
+                            f.prefix + "/compute/pools",
+                            json={
+                                "request_id": str(uuid4()),
+                                "runner_id": runner_id,
+                                "profile_sha256": catalog.public()["sha256"],
+                                "seconds": managed.budget.spec.work_seconds,
+                            },
+                        )
+                        response.raise_for_status()
+                        executions.append(response.json())
+                else:
+                    response = f.owner.get(
+                        f.prefix + "/compute/pools/" + executions[0]["id"]
+                    )
+                    response.raise_for_status()
+                    if response.json()["terminal"]:
+                        reports.append(response.json())
+                        handlers[signal.SIGTERM](signal.SIGTERM, None)
+                        return
+                owner_stop.wait(0.05)
+            if not owner_stop.is_set():
+                raise TimeoutError(
+                    "Network runner exceeded its local test bound"
+                )
+        except BaseException as error:
+            owner_errors.append(error)
+            if signal.SIGTERM in handlers:
+                handlers[signal.SIGTERM](signal.SIGTERM, None)
+
+    owner_thread = threading.Thread(target=owner_control) if network else None
+    if owner_thread:
+        owner_thread.start()
+    try:
+        pool_runner._run_locked(config)
+    finally:
+        owner_stop.set()
+        if owner_thread:
+            owner_thread.join(timeout=12)
+            if owner_thread.is_alive():
+                raise RuntimeError("Network owner observation did not stop")
+    if owner_errors:
+        raise owner_errors[0]
     assert len(starts) == len(executions) == 1
     assert reports[-1]["terminal"]
     report = {
         "shared_execution": reports[-1],
         "native": native_reports[0],
         "dispatches": len(starts),
-        "api_requests": len(requests),
+        "api_requests": len(f.events()) if network else len(requests),
+        "api_transport": (
+            "real TLS HTTPTransport" if network else "in-process API client"
+        ),
+        "native_client_boundary": (
+            "actual native clients" if native_clients else "scripted tool calls"
+        ),
         "actual_model_spend_micro_usd": 0,
         "kernel_boundary": "simulated; native Linux qualification remains pending",
         "installation_boundary": "portable descriptor; installed-byte verification tested separately",

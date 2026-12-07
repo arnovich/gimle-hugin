@@ -19,7 +19,6 @@ from typing import Any, Callable, Iterator
 from uuid import uuid4
 
 from taskvalet.swarm_host.broker import MemberBroker
-from taskvalet.swarm_host.fixture_services import fixture_cancel
 from taskvalet.swarm_host.inventory import Inventory
 from taskvalet.swarm_host.linux import cleanup, control_lease
 from taskvalet.swarm_member import AssignmentBinding
@@ -288,8 +287,8 @@ class ManagedCoordination:
 
         def cancel_job(item: dict, timeout: float) -> None:
             """Keep the original actor, target and source checks in Taskvalet."""
-            fixture_cancel(
-                self.budget.ledger, self.trial.fixture.queue, item, timeout
+            self.trial.fixture.cancel_synthetic_job(
+                self.budget.ledger, item, timeout
             )
 
         result = cleanup(

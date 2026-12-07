@@ -117,3 +117,31 @@ Real selected-profile local/remote qualification still needs an evidence map and
 any uncovered integration checks. Keep reboot/power-loss unsupported unless
 explicitly scoped; a source support gate alone does not impose a destructive
 owner-acceptance test. Paid models and owner acceptance remain separate.
+
+## Local TLS transport increment
+
+A separate private, bounded synthetic API process now serves the runner,
+participant tools, synthetic worker and original-job cancellation over actual
+loopback TLS. The runner uses its normal HTTP client and polling/report loop;
+network tests do not substitute its transport. A private test CA and exact origin
+are checked with ambient proxies disabled. Fixture databases and synthetic
+identities remain shared across processes; no production credential or provider
+key is used. Child Python startup ignores user site/PYTHONPATH, imports explicit
+fixture/package paths, and receives only private fixture configuration; OpenSSL
+uses explicit certificate extensions and an empty ambient configuration.
+
+Both scripted calls and the actual five native Hugin/Codex clients complete the
+selection/reuse handoff with fake providers. Post-commit reply loss preserves the
+original job request, dispatch receipt and report sequence. A separate canceller
+restores an original member journal after controller exit and cancels only its
+inventoried job. Missing jobs and unreachable API state cannot confirm cleanup.
+These checks spend no model budget and make no formal Lean-checking claim.
+
+The portable flow still simulates installation, clocks and kernel service
+observations. Its independent canceller reports network-job confirmation only;
+it cannot attest physical process cleanup. The Linux archive attachment still
+restores its original in-process client factory. Wiring a pinned network
+descriptor through that archive/guardian path and inventorying the API under the
+host watchdog are prerequisites to another reviewed host package. No new host
+qualification, deployment, paid provider or campaign is authorized by these
+local tests. See Taskvalet's `docs/mixed-host-network-qualification.md`.

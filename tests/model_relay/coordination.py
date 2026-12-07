@@ -90,17 +90,27 @@ class RecordedTools:
 class CoordinationTrial:
     """Five exact fixture actors over native authenticated SQLite/API services."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(
+        self, root: Path, *, fixture_factory: type[_Fixture] = _Fixture
+    ) -> None:
         """Set up only disposable local state, not configured servers or identities."""
         root.mkdir(mode=0o700, parents=True)
         self.root, self.stack = root, ExitStack()
+        try:
+            self._initialize(root, fixture_factory)
+        except BaseException:
+            self.stack.close()
+            raise
+
+    def _initialize(self, root: Path, fixture_factory: type[_Fixture]) -> None:
+        """Build original fixture bindings, closing all resources on partial setup failure."""
         canary = root / ".fixture-private-canary"
         canary.write_text(
             "Synthetic file-read canary; no credential payload.\n"
         )
         canary.chmod(0o600)
         self.roles = ROLES
-        self.fixture = f = _Fixture(root, "native", self.stack)
+        self.fixture = f = fixture_factory(root, "native", self.stack)
         self.sources = {
             "a_hugin": "-- Synthetic checker fixture only.\ntheorem candidate_a : True := by trivial\n",
             "b_coding": "-- Synthetic checker fixture only.\ntheorem candidate_b : True := True.intro\n",

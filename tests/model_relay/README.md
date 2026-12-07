@@ -320,3 +320,19 @@ the independent cleanup receipt and driver result. Only then can it stop the
 guardian and confirm terminal cleanup. Missing or invalid receipts retain
 uncertainty even when every unit has exited; polling never renews the original
 cutoff. This offline regression does not qualify the remote five-scenario run.
+
+## Separate local TLS API
+
+`test_tls_transport.py` runs the actual runner and participant tool/worker APIs
+against a separate Uvicorn process with a private test CA and fresh synthetic
+SQLite stores. The explicit `TASK004_NATIVE_TRANSPORT=1` opt-in also drives all
+five pinned native clients with fake providers over that TLS boundary. Default
+in-process tests remain unchanged. The API child and its request/evidence sizes
+are bounded; teardown stops only its retained process handle.
+
+`test_tls_cleanup.py` restores an original member journal in a separate canceller
+process after controller exit, preserves unrelated jobs, and refuses missing or
+unreachable job evidence. It does not claim Linux service cleanup. Archive
+attachment restoration remains in-process and needs explicit pinned network
+wiring before another host package can be ready. No test here spends model
+budget, deploys a service or launches a live campaign.
