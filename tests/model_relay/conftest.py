@@ -21,9 +21,9 @@ def managed_trial(request):
     from .managed_coordination import ManagedCoordination
 
     trial = request.getfixturevalue(
-        "tls_trial"
-        if getattr(request, "param", None) == "tls"
-        else "coordination_trial"
+        {"tls": "tls_trial", "routed": "routed_trial"}.get(
+            getattr(request, "param", None), "coordination_trial"
+        )
     )
     with ManagedCoordination(trial) as managed:
         yield managed
@@ -39,6 +39,63 @@ def tls_trial(tmp_path):
         tmp_path / "tls-trial", fixture_factory=TLSFixture
     ) as trial:
         yield trial
+
+
+@pytest.fixture
+def heartbeat_case(tmp_path):
+    """One private mutable heartbeat with no server, actor or model authority."""
+    import time
+    from types import SimpleNamespace
+
+    from taskvalet.swarm_host.notebook_profile import save_private
+
+    root = tmp_path / "control"
+    (root / "api-route").mkdir(mode=0o700, parents=True)
+    root.chmod(0o700)
+    path = root / "api-route/heartbeat.json"
+    value = {
+        "owner_sha256": "a" * 64,
+        "scope_sha256": "b" * 64,
+        "monotonic": time.monotonic(),
+        "wall": time.time(),
+    }
+    save_private(path, value)
+    return SimpleNamespace(
+        root=root,
+        path=path,
+        value=value,
+        owner=value["owner_sha256"],
+        scope=value["scope_sha256"],
+    )
+
+
+@pytest.fixture
+def routed_trial(request):
+    """Use a supervisor-owned API with private Unix-to-pinned-TLS routing."""
+    import shutil
+    import tempfile
+
+    from .coordination import CoordinationTrial
+    from .routed_tls_fixture import RoutedTLSFixture
+
+    root = Path(tempfile.mkdtemp(prefix="rt-", dir="/private/tmp"))
+    request.addfinalizer(lambda: shutil.rmtree(root))
+    from functools import partial
+
+    with CoordinationTrial(
+        root / "trial",
+        fixture_factory=partial(
+            RoutedTLSFixture, route_seconds=getattr(request, "param", 120)
+        ),
+    ) as trial:
+        yield trial
+        if hasattr(trial, "finish_request"):
+            context, result = trial.finish_request
+            completion = trial.fixture.route_owner.finish(context, result)
+            assert completion["complete"] and not completion["host_qualified"]
+            from .shared_linux_attachment import _exclusive_json
+
+            _exclusive_json(trial.root / "control-completion.json", completion)
 
 
 @pytest.fixture
@@ -118,13 +175,22 @@ def tls_pool_case(tls_trial):
 
 
 @pytest.fixture
-def tls_child_context(tls_managed_trial, tmp_path):
+def tls_child_context(request, tmp_path):
     """Pin one original synthetic member for separate submit/cancel processes."""
     from uuid import uuid4
 
     from taskvalet.swarm_host.notebook_profile import save_private
 
-    managed = tls_managed_trial
+    managed = request.getfixturevalue(
+        "managed_trial"
+        if getattr(request, "param", None) == "routed"
+        else "tls_managed_trial"
+    )
+    transport = None
+    if getattr(request, "param", None) == "routed":
+        from .shared_tls_attachment import transport_descriptor
+
+        transport = transport_descriptor(managed.trial.fixture, managed.budget)
     managed.admit()
     role = "a_hugin"
     actor = managed.trial.bindings[role].actor
@@ -145,6 +211,8 @@ def tls_child_context(tls_managed_trial, tmp_path):
         "source": managed.trial.sources[role],
         "result": str(tmp_path / "child-result.json"),
     }
+    if transport is not None:
+        value["transport"] = transport
     save_private(context, value)
     return managed, context, value
 
@@ -1277,10 +1345,13 @@ def shared_linux_case(tmp_path, monkeypatch, request):
     case_root = Path(tempfile.mkdtemp(prefix="sl-", dir="/private/tmp"))
     request.addfinalizer(lambda: shutil.rmtree(case_root))
     options = {}
-    if getattr(request, "param", None) == "tls":
+    if getattr(request, "param", None) in {"tls", "routed"}:
+        from .routed_tls_fixture import RoutedTLSFixture
         from .tls_fixture import TLSFixture
 
-        options["fixture_factory"] = TLSFixture
+        options["fixture_factory"] = (
+            RoutedTLSFixture if request.param == "routed" else TLSFixture
+        )
     with CoordinationTrial(case_root / "private" / "trial", **options) as trial:
         roots = []
         for role, (runtime, _) in trial.roles.items():
@@ -1417,7 +1488,7 @@ def shared_linux_case(tmp_path, monkeypatch, request):
             "catalog": catalog.public(),
         }
         context["sha256"] = digest(context)
-        if getattr(request, "param", None) == "tls":
+        if getattr(request, "param", None) in {"tls", "routed"}:
             from .shared_linux_attachment import (
                 export_attachment,
                 restore_attachment,
@@ -1613,7 +1684,8 @@ def shared_guardian_case(
     c = managed_trial
     archive = (
         request.getfixturevalue("shared_archive_case")
-        if getattr(request, "param", None) == "tls"
+        if getattr(request, "param", None)
+        in {"tls", "routed", "routed-running"}
         else None
     )
     c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
@@ -1666,7 +1738,8 @@ def shared_guardian_case(
             "remote_qualified": False,
         },
     )
-    ledger.cancel()
+    if getattr(request, "param", None) != "routed-running":
+        ledger.cancel()
     events = []
     monkeypatch.setattr(linux, "host_clock", c.budget.clock)
     monkeypatch.setattr(linux, "process_identity", lambda pid: "original")

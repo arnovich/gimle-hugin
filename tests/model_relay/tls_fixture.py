@@ -251,6 +251,10 @@ class TLSFixture(_Fixture):
                 self._process.kill()
                 self._process.wait(timeout=2)
 
+    def _client_options(self) -> dict[str, Any]:
+        """Use ordinary verified TLS unless a reviewed fixture supplies a Unix route."""
+        return {"verify": self._tls_context()}
+
     def client(self, credential: dict) -> httpx.Client:
         """Use exact origin and CA bytes without proxies, redirects or retry transports."""
         self._start_server()
@@ -268,7 +272,7 @@ class TLSFixture(_Fixture):
             httpx.Client(
                 base_url=self.origin,
                 headers={"Authorization": "Bearer " + credential["token"]},
-                verify=self._tls_context(),
+                **self._client_options(),
                 trust_env=False,
                 follow_redirects=False,
                 timeout=10,

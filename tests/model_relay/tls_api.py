@@ -96,6 +96,9 @@ def main() -> None:
     parser.add_argument("--project", required=True)
     parser.add_argument("--fd", type=int, required=True)
     parser.add_argument("--seconds", type=int, default=180)
+    parser.add_argument("--owner-pid", type=int)
+    parser.add_argument("--deadline-monotonic", type=float)
+    parser.add_argument("--deadline-wall", type=float)
     args = parser.parse_args()
     root = args.root
     RunLedger._check_private(root, directory=True)
@@ -105,9 +108,26 @@ def main() -> None:
         raise ValueError(
             "Only the private synthetic fixture origin is supported"
         )
-    if not 1 <= args.seconds <= 180:
+    if not 1 <= args.seconds <= 360:
         raise ValueError("Synthetic API lifetime is bounded")
-    signal.alarm(args.seconds)
+    if args.owner_pid is None:
+        signal.alarm(args.seconds)
+    else:
+        import time
+
+        if args.deadline_monotonic is None or args.deadline_wall is None:
+            raise ValueError("Owned API requires absolute lifetime pins")
+        left = min(
+            args.deadline_monotonic - time.monotonic(),
+            args.deadline_wall - time.time(),
+        )
+        if not 0 < left <= 360:
+            raise ValueError("Owned API original cutoff expired")
+        signal.setitimer(signal.ITIMER_REAL, left)
+    if args.owner_pid is not None:
+        from .private_api_route import watch_parent
+
+        watch_parent(args.owner_pid)
 
     def no_outbound(*_args: Any, **_kwargs: Any) -> Any:
         raise OSError("Synthetic API cannot initiate network connections")

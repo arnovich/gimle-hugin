@@ -804,7 +804,7 @@ def test_wrong_host_guardian_has_no_local_authority(
     assert not (c.directory / "driver-result.json").exists()
 
 
-@pytest.mark.parametrize("shared_linux_case", ["tls"], indirect=True)
+@pytest.mark.parametrize("shared_linux_case", ["tls", "routed"], indirect=True)
 @pytest.mark.parametrize("missing_reference", [False, True])
 def test_shared_tls_bootstrap_carries_pinned_guardian_reference(
     shared_linux_case, missing_reference

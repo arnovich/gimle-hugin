@@ -704,6 +704,11 @@ def run_native_trial(
                                     else tools.descriptor()
                                 ),
                                 denied_paths=(trial.root,),
+                                denied_sockets=(
+                                    (trial.fixture.route_socket,)
+                                    if hasattr(trial.fixture, "route_socket")
+                                    else ()
+                                ),
                                 **launch,
                             )
                         # The CLI may ask for a closing model turn after the
@@ -729,6 +734,9 @@ def run_native_trial(
                             "calls": len(upstream.requests),
                             "tool_calls": native["mcp_calls"],
                             "binary_sha256": native["binary_sha256"],
+                            "control_socket_mask_checked": native.get(
+                                "control_socket_mask_checked", False
+                            ),
                         }
                     assert not upstream.errors, upstream.errors
                     relay.wait_for_acks(len(upstream.requests))

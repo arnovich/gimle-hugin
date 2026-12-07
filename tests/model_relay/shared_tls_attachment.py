@@ -28,8 +28,14 @@ def validate_transport(value: dict, root: Path) -> None:
     """Require the exact local fixture CA and origin; never infer client defaults."""
     if (
         not isinstance(value, dict)
-        or set(value) != {"format", "origin", "ca_file", "ca_sha256"}
-        or value["format"] != "task004.fixture-tls/v1"
+        or value.get("format")
+        not in {"task004.fixture-tls/v1", "task004.fixture-tls/v2"}
+        or set(value)
+        != (
+            {"format", "origin", "ca_file", "ca_sha256", "route"}
+            if value.get("format") == "task004.fixture-tls/v2"
+            else {"format", "origin", "ca_file", "ca_sha256"}
+        )
     ):
         raise RunRefused("Pinned fixture transport descriptor differs")
     url = urlsplit(value["origin"])
@@ -48,9 +54,13 @@ def validate_transport(value: dict, root: Path) -> None:
     ):
         raise RunRefused("Pinned fixture transport origin or CA differs")
     pinned_ca_context(Path(value["ca_file"]), value["ca_sha256"])
+    if value["format"] == "task004.fixture-tls/v2":
+        from .private_api_route import validate_route
+
+        validate_route(root, value["route"], value["origin"])
 
 
-def transport_descriptor(fixture: Any) -> dict | None:
+def transport_descriptor(fixture: Any, budget: Any = None) -> dict | None:
     """Export only the existing TLS fixture's exact independently owned endpoint."""
     if not isinstance(fixture, TLSFixture):
         return None
@@ -60,6 +70,13 @@ def transport_descriptor(fixture: Any) -> dict | None:
         "ca_file": str(fixture.ca_file),
         "ca_sha256": fixture.ca_sha256,
     }
+    if hasattr(fixture, "route_owner"):
+        if budget is None:
+            raise RunRefused(
+                "Private control route requires original prepared scope"
+            )
+        value["format"] = "task004.fixture-tls/v2"
+        value["route"] = fixture.route_owner.bind(budget)
     validate_transport(value, fixture.root)
     return value
 
@@ -81,6 +98,24 @@ class AttachedTLSFixture(TLSFixture):
         )
         self._clients_by_actor, self.credentials_by_actor = {}, {}
         self._process = None
+        self.route = transport.get("route")
+
+    def _client_options(self) -> dict:
+        """Use the reviewed private route without adding controller IP access."""
+        if self.route is None:
+            return super()._client_options()
+        import httpx
+
+        from .private_api_route import validate_route
+
+        validate_route(self.root, self.route, self.origin)
+        context = self._tls_context()
+        return {
+            "verify": context,
+            "transport": httpx.HTTPTransport(
+                uds=self.route["socket"], verify=context, trust_env=False
+            ),
+        }
 
     def _start_server(self) -> None:
         """Retain external API ownership; never start another after refused contact."""
@@ -114,7 +149,25 @@ def read_network_attachment(context: dict, reference: dict) -> dict:
     ):
         raise RunRefused("Original network attachment scope differs")
     validate_transport(data["transport"], root)
+    validate_original_route(data["transport"], root, origin)
     return data
+
+
+def validate_original_route(transport: dict, root: Path, origin: Any) -> None:
+    """Retain the canonical original spec, boot and both cleanup cutoffs."""
+    if transport["format"] != "task004.fixture-tls/v2":
+        return
+    from .private_api_route import validate_route
+
+    scope = validate_route(root, transport["route"], transport["origin"])
+    if (
+        scope["spec_sha256"] != origin.spec.digest
+        or scope["run_id"] != origin.spec.run_id
+        or any(scope[k] != v for k, v in origin.lifetime.model_dump().items())
+    ):
+        raise RunRefused(
+            "Control API route differs from original admitted lifetime"
+        )
 
 
 def original_journal(data: dict, member: Any) -> tuple[Path, dict]:

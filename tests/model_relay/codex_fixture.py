@@ -92,6 +92,7 @@ def run_codex(
     token: str = "fixture-only-not-a-provider-key",
     tool_service: dict | None = None,
     denied_paths: tuple[Path, ...] = (),
+    denied_sockets: tuple[Path, ...] = (),
     launcher: Callable = subprocess.Popen,
 ) -> dict:
     """Execute only against the fake localhost endpoint, with a hard deadline."""
@@ -189,6 +190,28 @@ def run_codex(
         )
         if probe.returncode != 0:
             raise RuntimeError("Private fixture-state mask failed")
+    if denied_sockets:
+        probe = subprocess.run(
+            [
+                "/usr/bin/sandbox-exec",
+                "-p",
+                rules,
+                str(CONTROL_PYTHON),
+                "-I",
+                "-S",
+                "-c",
+                "import socket,sys\nfor path in sys.argv[1:]:\n s=socket.socket(socket.AF_UNIX)\n try: s.connect(path)\n except OSError: pass\n else: sys.exit(1)\n finally: s.close()\n",
+                *map(str, denied_sockets),
+            ],
+            cwd=directory,
+            env={"PATH": os.defpath},
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=10,
+            close_fds=True,
+        )
+        if probe.returncode != 0:
+            raise RuntimeError("Private control-socket mask failed")
     config = [
         f"model={json.dumps(model)}",
         'model_provider="taskvalet"',
@@ -268,6 +291,7 @@ def run_codex(
         "policy": rules,
         "arguments": args,
         "binary_sha256": PIN,
+        "control_socket_mask_checked": bool(denied_sockets),
         "mcp_calls": (
             [json.loads(line) for line in journal.read_text().splitlines()]
             if journal.exists()

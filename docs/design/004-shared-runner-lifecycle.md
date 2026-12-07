@@ -149,9 +149,25 @@ while leaving cleanup incomplete. Pending journal writes are never resumed.
 Client setup stays inside the original cancellation bound. Local guardian tests
 simulate kernel and service observations; they do not attest physical cleanup.
 
-The existing Linux guardian service remains restricted to its private network
-namespace and Unix sockets. A reviewed route to the pinned API and explicit
-API/watchdog ownership are still required before preparing a TLS host package;
-the startup probe refuses readiness when that route is unavailable. No isolation
-restriction is relaxed here. No new host qualification, deployment, paid provider
-or campaign is authorized by these local tests. See Taskvalet's `docs/mixed-host-network-qualification.md`.
+The control-route variant carries end-to-end TLS through a private Unix byte
+forwarder to the fixed API. Controller/guardian IP access is not added. The
+private socket is below the existing hidden fixture root; native coding-client
+sandbox probes deny connecting to it. Native Linux namespace/socket properties
+remain unchanged and still need installed-host qualification.
+
+The independent supervisor owns the original API and forwarder handles, with a
+separate three-process administrative inventory and bounded startup/stop intent.
+Absolute child cutoffs and parent-loss fallback arm before application imports.
+The scope is bound once to the original run/spec/boot and cutoff pair. Heartbeat
+freshness can fence that run but cannot transfer authority or restart a consumed
+route. Mutable heartbeat reads tolerate atomic publication, verify current-path
+identity and refuse unsafe or in-place changes within one fixed read budget.
+
+The original scoped driver result and sealed job set gate administrative stop.
+The coordinator commits its terminal report first. Combined completion then
+requires the original administrative child exits, socket removal and matching
+work-receipt hash; absent or ambiguous evidence remains unconfirmed. Actual local
+process tests cover failure and deadline cases, and the five native clients
+complete the fake-provider flow. Guardian service/kernel observations are still
+simulated. No deployment, installed systemd/network-namespace qualification, paid
+provider or live campaign follows from this source integration. See Taskvalet's `docs/mixed-host-network-qualification.md`.

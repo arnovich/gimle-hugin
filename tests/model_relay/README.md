@@ -352,3 +352,28 @@ uncertainty for missing/changed trust or unavailable API. Original cutoff checks
 include reopening pinned clients. This is local software integration evidence;
 existing Linux namespace/socket restrictions remain unchanged and still require
 a separately prepared pinned API route before a host package can be ready.
+
+## Private Unix control route and administrative completion
+
+`test_private_api_route.py` uses a fixed-target opaque byte forwarder: TLS still
+terminates at the original private-CA API. Controller/guardian clients use real
+HTTP transport over Unix sockets, without an IP connect route. Archive restore
+pins socket inode, owner metadata, original run scope, CA and origin. Nothing
+starts a replacement API or changes the native service catalog/network policy.
+
+The independent supervisor owns API and forwarder child handles, absolute
+startup deadlines, scope acknowledgement and terminal receipts. Three explicit
+administrative process records supplement the thirteen native slots. Work
+cleanup and coordinator terminal reporting precede administrative shutdown;
+combined completion also checks child exits, socket removal and the saved work
+receipt. Parent loss, deadline expiry and API/forwarder failure are bounded and
+cannot mint successful work or a replacement lease. Stale supervision fences the
+same original run. The separate mutable-heartbeat tests reproduce publication
+interleavings and retain private-file and deadline checks.
+
+The opt-in native test exercises five actual Hugin/Codex clients with fake
+providers and verifies the coding-agent sandbox cannot connect to the control
+socket. Other tests cover restored tool flows, pending/lost responses and the
+shared guardian with simulated kernel stops. This is local composition evidence;
+installed Linux mount/network namespaces, service ownership and host cleanup
+remain separate qualification gates. No model budget is spent.

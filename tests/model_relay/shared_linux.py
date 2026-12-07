@@ -374,6 +374,21 @@ def shared_guardian(config: dict) -> None:
     reason = "transport_unavailable" if transport_failure else None
     while reason is None:
         try:
+            if (
+                network_requested
+                and data["transport"]["format"] == "task004.fixture-tls/v2"
+            ):
+                from .private_api_route import validate_route
+
+                try:
+                    validate_route(
+                        Path(data["trial_root"]),
+                        data["transport"]["route"],
+                        data["transport"]["origin"],
+                    )
+                except Exception:
+                    reason = "control_route_unavailable"
+                    break
             at = host_clock()
             ledger = RunLedger(ledger_path, timeout=0.1)
             observed = ledger.snapshot()

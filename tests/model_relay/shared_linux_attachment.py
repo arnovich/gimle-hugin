@@ -37,7 +37,7 @@ def export_attachment(
     from .shared_tls_attachment import transport_descriptor
 
     f = trial.fixture
-    transport = transport_descriptor(f)
+    transport = transport_descriptor(f, budget)
     if (
         (transport is None and f.origin != "https://conformance.example")
         or f.project != "fixture_native"
@@ -203,8 +203,12 @@ def restore_attachment(
     trial.root, trial.stack, trial.roles = root, ExitStack(), ROLES
     try:
         if network:
-            from .shared_tls_attachment import AttachedTLSFixture
+            from .shared_tls_attachment import (
+                AttachedTLSFixture,
+                validate_original_route,
+            )
 
+            validate_original_route(data["transport"], root, origin)
             f = AttachedTLSFixture(root, trial.stack, data["transport"])
             trial.attachment_reference = {
                 "path": str(path),

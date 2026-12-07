@@ -6,6 +6,7 @@ import argparse
 import json
 import signal
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 from taskvalet.participation import Participant
@@ -41,13 +42,47 @@ def main() -> None:
         return ClockReading(value["boot"], time.monotonic(), time.time())
 
     signal.alarm(60)
-    with Participant.connect(
-        Path(value["journal"]),
-        credential_file=Path(value["credential"]),
-        ca_file=ca_file,
-        expected_ca_sha256=value["ca_sha256"],
-        compute=member.compute_binding,
-    ) as participant:
+    with ExitStack() as stack:
+        if "transport" in value:
+            from .private_api_route import validate_route
+            from .shared_linux_attachment import _private_bytes
+            from .shared_tls_attachment import AttachedTLSFixture
+
+            root = Path(value["ledger"]).parents[1]
+            transport = value["transport"]
+            scope = validate_route(
+                root, transport["route"], transport["origin"]
+            )
+            if scope["spec_sha256"] != ledger.specification().digest or any(
+                scope[k] != snapshot[k]
+                for k in snapshot
+                if k == "boot" or k.endswith("_deadline")
+            ):
+                raise RunRefused("Original child control route scope differs")
+            credential = json.loads(
+                _private_bytes(Path(value["credential"]), 16384)
+            )
+            if (
+                credential["actor"] != member.binding.actor
+                or credential["url"] != transport["origin"]
+            ):
+                raise RunRefused("Original child credential scope differs")
+            fixture = AttachedTLSFixture(root, stack, transport)
+            participant = Participant(
+                fixture.client(credential),
+                Path(value["journal"]),
+                compute=member.compute_binding,
+            )
+        else:
+            participant = stack.enter_context(
+                Participant.connect(
+                    Path(value["journal"]),
+                    credential_file=Path(value["credential"]),
+                    ca_file=ca_file,
+                    expected_ca_sha256=value["ca_sha256"],
+                    compute=member.compute_binding,
+                )
+            )
         if participant.identity["actor"] != member.binding.actor:
             raise RunRefused("Original synthetic member changed")
         if args.action == "submit":

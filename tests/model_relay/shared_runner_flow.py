@@ -118,6 +118,9 @@ def run_shared_native_flow(
     """Exercise the unmodified shared runner loop through an authenticated local API."""
     workspace.mkdir(mode=0o700)
     f = managed.trial.fixture
+    if network and hasattr(f, "route_owner"):
+        f.route_owner.bind(managed.budget)
+    bound_contexts = []
     if not network:
         f.service.pools = PoolStore(workspace / "pools.sqlite3")
     credential = f.auth.issue(None, [f.project], role="compute_runner")
@@ -230,6 +233,7 @@ def run_shared_native_flow(
             ):
                 raise ValueError("Pinned native driver changed")
             starts.append(context["execution_id"])
+            bound_contexts.append(context)
             managed.budget.ledger.begin_rehearsal(clock=managed.budget.clock)
             native_reports.append(
                 run_bound_native_trial(
@@ -432,5 +436,13 @@ def run_shared_native_flow(
         "kernel_boundary": "simulated; native Linux qualification remains pending",
         "installation_boundary": "portable descriptor; installed-byte verification tested separately",
     }
+    if network and hasattr(f, "route_owner"):
+        context = bound_contexts[0]
+        result = json.loads(
+            (Path(context["directory"]) / "driver-result.json").read_bytes()
+        )
+        report["control_completion"] = f.route_owner.finish(context, result)
+        assert report["control_completion"]["complete"]
+        report["api_transport"] = "end-to-end TLS through private Unix route"
     save_private(workspace / "shared-result.json", report)
     return report
