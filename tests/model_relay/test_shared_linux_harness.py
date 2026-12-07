@@ -802,3 +802,52 @@ def test_wrong_host_guardian_has_no_local_authority(
     assert not fence.exists()
     assert c.ledger._path.read_bytes() == before
     assert not (c.directory / "driver-result.json").exists()
+
+
+@pytest.mark.parametrize("shared_linux_case", ["tls"], indirect=True)
+@pytest.mark.parametrize("missing_reference", [False, True])
+def test_shared_tls_bootstrap_carries_pinned_guardian_reference(
+    shared_linux_case, missing_reference
+):
+    """The real controller pins guardian transport without relaxing simulated units."""
+    import json
+
+    from taskvalet.swarm_host.inventory import Inventory
+    from taskvalet.swarm_run import RunRefused
+
+    from .linux_native import LinuxNativeController
+
+    c = shared_linux_case
+    if c.budget.ledger.snapshot()["state"] == "prepared":
+        c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
+    inventory = Inventory(c.budget.ledger)
+    inventory.unit(
+        inventory.prefix + "controller.service", {"fixture_controller": True}
+    )
+    if missing_reference:
+        if hasattr(c.trial, "attachment_reference"):
+            del c.trial.attachment_reference
+    owner = LinuxNativeController(
+        c.trial,
+        c.prepared,
+        "normal",
+        shared_context=c.context,
+        original_budget=c.budget,
+    )
+    c.owner.append(owner)
+    if missing_reference:
+        with pytest.raises(RunRefused, match="pinned attachment"):
+            owner.run(readiness_only=True)
+        assert not c.starts
+    else:
+        owner.run(readiness_only=True)
+        config = json.loads((owner.private / "guardian.json").read_text())
+        assert config["job_transport"] == "fixture-tls/v1"
+        assert config["network_attachment"] == c.trial.attachment_reference
+        properties = next(
+            properties
+            for label, _, properties, _ in c.starts
+            if label == "guardian"
+        )
+        assert "PrivateNetwork=yes" in properties
+        assert "RestrictAddressFamilies=AF_UNIX" in properties

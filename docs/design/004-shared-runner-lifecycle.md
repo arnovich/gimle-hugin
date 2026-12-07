@@ -139,9 +139,19 @@ These checks spend no model budget and make no formal Lean-checking claim.
 
 The portable flow still simulates installation, clocks and kernel service
 observations. Its independent canceller reports network-job confirmation only;
-it cannot attest physical process cleanup. The Linux archive attachment still
-restores its original in-process client factory. Wiring a pinned network
-descriptor through that archive/guardian path and inventorying the API under the
-host watchdog are prerequisites to another reviewed host package. No new host
-qualification, deployment, paid provider or campaign is authorized by these
-local tests. See Taskvalet's `docs/mixed-host-network-qualification.md`.
+it cannot attest physical process cleanup. The Linux archive now supports an independently pinned v2 TLS descriptor and
+reopens only the original five journals and synthetic worker capability. Its
+client-only view cannot restart or stop the independently owned API process.
+The shared guardian authenticates the original members before readiness and
+cancels exact inventoried jobs over TLS after controller-stop confirmation.
+Bad pins or unavailable transport still fence work and attempt physical stops,
+while leaving cleanup incomplete. Pending journal writes are never resumed.
+Client setup stays inside the original cancellation bound. Local guardian tests
+simulate kernel and service observations; they do not attest physical cleanup.
+
+The existing Linux guardian service remains restricted to its private network
+namespace and Unix sockets. A reviewed route to the pinned API and explicit
+API/watchdog ownership are still required before preparing a TLS host package;
+the startup probe refuses readiness when that route is unavailable. No isolation
+restriction is relaxed here. No new host qualification, deployment, paid provider
+or campaign is authorized by these local tests. See Taskvalet's `docs/mixed-host-network-qualification.md`.

@@ -84,6 +84,7 @@ def fixture_package_digest(*, prepared_roots: Path | None = None) -> str:
             "remote_qualification.py",
             "shared_linux.py",
             "shared_linux_attachment.py",
+            "shared_tls_attachment.py",
             "shared_runner_flow.py",
             "tls_fixture.py",
             "tls_api.py",

@@ -333,6 +333,22 @@ are bounded; teardown stops only its retained process handle.
 `test_tls_cleanup.py` restores an original member journal in a separate canceller
 process after controller exit, preserves unrelated jobs, and refuses missing or
 unreachable job evidence. It does not claim Linux service cleanup. Archive
-attachment restoration remains in-process and needs explicit pinned network
-wiring before another host package can be ready. No test here spends model
+restoration has a pinned v2 TLS variant; host namespace routing and explicit API
+watchdog ownership are still prerequisites to another host package. No test here spends model
 budget, deploys a service or launches a live campaign.
+
+## Private archive TLS continuation
+
+`test_archive_tls.py` preserves original participant run IDs, credentials,
+assignments, claims and ledger lifetime through the private v2 attachment. It
+completes the scripted five-member handoff against the independent TLS API and
+synthetic worker, without starting another API process. The v1 in-process archive
+continues through its existing tests.
+
+The same tests exercise `shared_guardian` with simulated kernel stops and actual
+TLS job cancellation. They check controller-stop ordering, unrelated-job
+preservation, unchanged pending journals, transport startup refusal and cleanup
+uncertainty for missing/changed trust or unavailable API. Original cutoff checks
+include reopening pinned clients. This is local software integration evidence;
+existing Linux namespace/socket restrictions remain unchanged and still require
+a separately prepared pinned API route before a host package can be ready.

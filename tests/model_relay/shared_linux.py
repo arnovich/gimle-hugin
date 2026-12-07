@@ -339,9 +339,39 @@ def shared_guardian(config: dict) -> None:
     snapshot = {**original, "spec_sha256": origin.spec.digest}
     if config["initial_snapshot"] != {**config["initial_snapshot"], **snapshot}:
         raise RunRefused("Shared guardian initial clocks changed")
-    save_private(Path(config["ready"]), {"ready": True})
+    network_requested = (
+        config.get("job_transport", "fixture-db/v1") != "fixture-db/v1"
+        or "network_attachment" in config
+    )
+    transport_failure = None
+    if network_requested:
+        try:
+            from .shared_tls_attachment import (
+                probe_cleanup_transport,
+                read_network_attachment,
+            )
+
+            if config.get("job_transport") != "fixture-tls/v1":
+                raise RunRefused("Original network job transport differs")
+            data = read_network_attachment(
+                context, config.get("network_attachment")
+            )
+            left = min(
+                original["cleanup_monotonic_deadline"] - host_clock().monotonic,
+                original["cleanup_wall_deadline"] - host_clock().wall,
+                2,
+            )
+            if left <= 0:
+                raise TimeoutError(
+                    "Original transport readiness cutoff expired"
+                )
+            probe_cleanup_transport(context, data, left)
+        except Exception as error:
+            transport_failure = type(error).__name__
+    if transport_failure is None:
+        save_private(Path(config["ready"]), {"ready": True})
     previous = None
-    reason = None
+    reason = "transport_unavailable" if transport_failure else None
     while reason is None:
         try:
             at = host_clock()
@@ -467,21 +497,46 @@ def shared_guardian(config: dict) -> None:
                 if label == "controller":
                     controller_stopped = False
         known = []
+        if transport_failure:
+            errors.append(transport_failure)
+        network_data = None
+        if network_requested:
+            try:
+                from .shared_tls_attachment import read_network_attachment
+
+                if config.get("job_transport") != "fixture-tls/v1":
+                    raise RunRefused("Original network job transport differs")
+                network_data = read_network_attachment(
+                    context, config.get("network_attachment")
+                )
+            except Exception as error:
+                errors.append(type(error).__name__)
         if controller_stopped:
             for item in records:
                 if item["kind"] != "job":
                     continue
                 try:
-                    _check_fixture_database(
-                        Path(config["compute_db"]),
-                        {"compute_jobs", "compute_workers"},
-                    )
-                    cancel_until(
-                        origin.spec,
-                        Path(config["compute_db"]),
-                        item,
-                        remaining(),
-                    )
+                    if network_requested:
+                        if network_data is None:
+                            raise RunRefused(
+                                "Original network cleanup transport unavailable"
+                            )
+                        from .shared_tls_attachment import cancel_attached_job
+
+                        cancel_attached_job(
+                            context, network_data, item, remaining()
+                        )
+                    else:
+                        _check_fixture_database(
+                            Path(config["compute_db"]),
+                            {"compute_jobs", "compute_workers"},
+                        )
+                        cancel_until(
+                            origin.spec,
+                            Path(config["compute_db"]),
+                            item,
+                            remaining(),
+                        )
                     known.append(item["id"])
                 except Exception as error:
                     errors.append(type(error).__name__)

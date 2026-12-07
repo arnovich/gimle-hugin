@@ -16,11 +16,16 @@ def coordination_trial(tmp_path):
 
 
 @pytest.fixture
-def managed_trial(coordination_trial):
+def managed_trial(request):
     """Prepare a real host ledger without admitting accounting or starting members."""
     from .managed_coordination import ManagedCoordination
 
-    with ManagedCoordination(coordination_trial) as managed:
+    trial = request.getfixturevalue(
+        "tls_trial"
+        if getattr(request, "param", None) == "tls"
+        else "coordination_trial"
+    )
+    with ManagedCoordination(trial) as managed:
         yield managed
 
 
@@ -1229,6 +1234,26 @@ def shared_driver_context(mixed_ssh_profile, tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def shared_archive_case(managed_trial, shared_driver_context):
+    """Pin one unused original private attachment before shared admission."""
+    from types import SimpleNamespace
+
+    from .shared_linux_attachment import export_attachment
+
+    path = Path(shared_driver_context["directory"]) / "attachment.json"
+    pin = export_attachment(
+        managed_trial.trial, managed_trial.budget, None, path
+    )
+    return SimpleNamespace(
+        managed=managed_trial,
+        context=shared_driver_context,
+        path=path,
+        pin=pin,
+        reference={"path": str(path), "sha256": pin},
+    )
+
+
+@pytest.fixture
 def shared_linux_case(tmp_path, monkeypatch, request):
     """Use real original claims/ledger and a clearly simulated Linux kernel."""
     import hashlib
@@ -1251,7 +1276,12 @@ def shared_linux_case(tmp_path, monkeypatch, request):
 
     case_root = Path(tempfile.mkdtemp(prefix="sl-", dir="/private/tmp"))
     request.addfinalizer(lambda: shutil.rmtree(case_root))
-    with CoordinationTrial(case_root / "private" / "trial") as trial:
+    options = {}
+    if getattr(request, "param", None) == "tls":
+        from .tls_fixture import TLSFixture
+
+        options["fixture_factory"] = TLSFixture
+    with CoordinationTrial(case_root / "private" / "trial", **options) as trial:
         roots = []
         for role, (runtime, _) in trial.roles.items():
             record = {"member": role}
@@ -1387,6 +1417,19 @@ def shared_linux_case(tmp_path, monkeypatch, request):
             "catalog": catalog.public(),
         }
         context["sha256"] = digest(context)
+        if getattr(request, "param", None) == "tls":
+            from .shared_linux_attachment import (
+                export_attachment,
+                restore_attachment,
+            )
+
+            attachment = directory / "attachment.json"
+            pin = export_attachment(trial, budget, prepared, attachment)
+            budget.host.submit(budget.spec.run_id, rehearsal=True)
+            trial, _, _ = restore_attachment(
+                context, attachment, pin, clock=budget.clock
+            )
+            request.addfinalizer(trial.stack.close)
         checks = {
             k: True
             for k in (
@@ -1521,6 +1564,36 @@ def shared_linux_case(tmp_path, monkeypatch, request):
 
 
 @pytest.fixture
+def tls_guardian_job(shared_guardian_case, managed_trial):
+    """Record an exact synthetic job; retain another actor's uninventoried job."""
+    import hashlib
+    from dataclasses import asdict
+
+    from taskvalet.swarm_host.inventory import Inventory
+
+    trial = managed_trial.trial
+    jobs = {}
+    for role in ("a_hugin", "b_coding"):
+        jobs[role] = trial.participants[role].call(
+            "compute_submit",
+            {"task": trial.tasks[role], "source": trial.sources[role]},
+        )
+    role = "a_hugin"
+    Inventory(shared_guardian_case.ledger).job(
+        jobs[role]["id"],
+        role,
+        {
+            "binding": asdict(trial.bindings[role]),
+            "compute_binding": trial.fixture.binding.model_dump(mode="json"),
+            "source_sha256": hashlib.sha256(
+                trial.sources[role].encode()
+            ).hexdigest(),
+        },
+    )
+    return jobs
+
+
+@pytest.fixture
 def shared_guardian_case(
     managed_trial, shared_driver_context, monkeypatch, request
 ):
@@ -1538,6 +1611,11 @@ def shared_guardian_case(
     from . import shared_linux
 
     c = managed_trial
+    archive = (
+        request.getfixturevalue("shared_archive_case")
+        if getattr(request, "param", None) == "tls"
+        else None
+    )
     c.budget.host.submit(c.budget.spec.run_id, rehearsal=True)
     ledger = c.budget.ledger
     inventory = Inventory(ledger)
@@ -1546,7 +1624,9 @@ def shared_guardian_case(
     policy = next(m for m in c.budget.spec.members if m.max_jobs)
     job = str(uuid4())
     real_cleanup = getattr(request, "param", None) == "real-zero-job"
-    if not real_cleanup:
+    if archive is not None:
+        real_cleanup = False
+    if not real_cleanup and archive is None:
         inventory.job(
             job,
             policy.name,
@@ -1571,6 +1651,9 @@ def shared_guardian_case(
         "ready": str(directory / "guardian.ready"),
         "receipt": str(directory / "cleanup.json"),
     }
+    if archive is not None:
+        config["job_transport"] = "fixture-tls/v1"
+        config["network_attachment"] = archive.reference
     save_private(
         directory / "linux-summary.json",
         {
