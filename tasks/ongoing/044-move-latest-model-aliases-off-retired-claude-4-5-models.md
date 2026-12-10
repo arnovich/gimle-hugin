@@ -35,6 +35,14 @@ Anthropic retired claude-sonnet-4-5 on 2026-11-30. Requests using the sonnet-lat
 
 - [ ] sonnet-latest resolves to claude-sonnet-5-5 and agents run on it: the registry has a claude-sonnet-5-5 entry without a temperature, AnthropicModel sends tool_choice auto (keeping disable_parallel_tool_use) to models that reject forced tool use and handles turns without a tool call, haiku-latest and opus-latest are reviewed, and tests cover the new behavior.
 
+## Plan
+
+1. Point `sonnet-latest` at `claude-sonnet-5-5` and `opus-latest` at `claude-opus-5-5`, and register both IDs explicitly. Claude Opus 4.5 retires on 2027-01-22, so `opus-latest` would break next. `haiku-latest` stays on `claude-haiku-4-5`, which is still served.
+2. Configure the new entries without `temperature` (they reject non-default sampling), with `tool_choice` `auto` plus `disable_parallel_tool_use` (they reject forced tool use), and with `max_tokens` 16000, because adaptive thinking now counts toward the limit.
+3. In `AnthropicModel`, when `tool_choice` is `auto` and tools are offered, retry a reply that has no tool call, up to `tool_call_retries` (default 2). Each retry appends a user reminder naming the tools, which keeps the history append-only. This mirrors the Ollama adapter's strict tool calling. Token usage counts every attempt. Once the retries run out, the text is returned, as before.
+4. Read reply text from the text blocks instead of `content[0]`, so a leading thinking block can't hide the reply.
+5. Add tests in `tests/test_current_claude_models.py`, then run the full suite, the linters and a panel review.
+
 ## Conversation
 
 ### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:14:44Z
