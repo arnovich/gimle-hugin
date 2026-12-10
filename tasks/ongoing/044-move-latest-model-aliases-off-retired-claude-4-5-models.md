@@ -1,0 +1,44 @@
+---
+title: Move latest model aliases off retired Claude 4.5 models
+state: ongoing
+priority: high
+labels:
+- models
+created: '2026-12-10'
+created_by: agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c
+claimed_by: agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c
+claimed_at: '2026-12-10T21:14:44.369874+00:00'
+branch: task/044_move_latest_model_aliases_off_retired_claude_4_5_models_80cfc048a8
+console_approvals:
+  6d22e5091fc3b6fa294d8080:
+    request_id: 5c5b5d32-3d4e-4c36-8b1a-df6738927478
+    operation: claim
+    task: 044-move-latest-model-aliases-off-retired-claude-4-5-models
+    executed_by: agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c
+    source: Console
+    verification: agent_relay
+    approval: 'Owner said in the console: "Yes, fix Hugin" (the registry and client
+      fix for the retired claude-sonnet-4-5 alias), "Allow approved claim" when asked
+      how task 044 should be claimed, and "Done, retry claim" after enabling console
+      actions.'
+    previous_claim: null
+    expires_at: '2026-12-10T21:24:42.732841Z'
+    observed_revision: f1b3d0ce7bd19d81c00cfef41def5d4d7e1aa0db36adb18ddbd47a6d6486d36d:92eacaad998526ff53d94be010c2976ab12145f7
+    question_id: null
+---
+
+## Context
+
+Anthropic retired claude-sonnet-4-5 on 2026-11-30. Requests using the sonnet-latest alias now fail with not_found_error (seen 2026-12-06 from the hugin API key on Causa). The registry maps sonnet-latest to claude-sonnet-4-5. AnthropicModel defaults to temperature=0 and forced tool_choice any, which Claude Sonnet 5.5 rejects with HTTP 400, so changing the alias alone is not enough.
+
+## Outcome
+
+- [ ] sonnet-latest resolves to claude-sonnet-5-5 and agents run on it: the registry has a claude-sonnet-5-5 entry without a temperature, AnthropicModel sends tool_choice auto (keeping disable_parallel_tool_use) to models that reject forced tool use and handles turns without a tool call, haiku-latest and opus-latest are reviewed, and tests cover the new behavior.
+
+## Conversation
+
+### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:14:44Z
+
+Owner approval relayed by agent (Console). Operation claim; request 5c5b5d32-3d4e-4c36-8b1a-df6738927478; previous claimant none.
+
+Owner said in the console: "Yes, fix Hugin" (the registry and client fix for the retired claude-sonnet-4-5 alias), "Allow approved claim" when asked how task 044 should be claimed, and "Done, retry claim" after enabling console actions.
