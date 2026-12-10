@@ -25,6 +25,8 @@ console_approvals:
     expires_at: '2026-12-10T21:24:42.732841Z'
     observed_revision: f1b3d0ce7bd19d81c00cfef41def5d4d7e1aa0db36adb18ddbd47a6d6486d36d:92eacaad998526ff53d94be010c2976ab12145f7
     question_id: null
+review_requested: true
+pull_request: https://github.com/arnovich/gimle-hugin/pull/162
 ---
 
 ## Context
@@ -50,3 +52,7 @@ Anthropic retired claude-sonnet-4-5 on 2026-11-30. Requests using the sonnet-lat
 Owner approval relayed by agent (Console). Operation claim; request 5c5b5d32-3d4e-4c36-8b1a-df6738927478; previous claimant none.
 
 Owner said in the console: "Yes, fix Hugin" (the registry and client fix for the retired claude-sonnet-4-5 alias), "Allow approved claim" when asked how task 044 should be claimed, and "Done, retry claim" after enabling console actions.
+
+### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:35:49Z
+
+PR 162 is ready for review. Sonnet/Opus latest now point at the 5.5 models, with tool_choice auto plus retry, and incomplete replies raise. The full suite passes except 4 agent-builder tests that fail because the macOS temp path is a symlink. Not yet verified against the live API: run one real tool loop on sonnet-latest before deploying.
