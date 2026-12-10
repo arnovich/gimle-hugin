@@ -13,6 +13,8 @@ MODEL_PROVIDERS: Dict[str, str] = {
     "sonnet-latest": "anthropic",
     "opus-latest": "anthropic",
     "claude-sonnet-5": "anthropic",
+    "claude-sonnet-5-5": "anthropic",
+    "claude-opus-5-5": "anthropic",
     # OpenAI models
     "gpt-4o": "openai",
     "gpt-4o-mini": "openai",
@@ -83,7 +85,7 @@ class ModelRegistry:
 @lru_cache(maxsize=1)
 def get_model_registry() -> ModelRegistry:
     """Get the global model registry instance."""
-    from .anthropic import AnthropicModel
+    from .anthropic import AUTO_TOOL_CHOICE, AnthropicModel
     from .ollama import OllamaModel
     from .openai import OpenAIModel
 
@@ -96,18 +98,23 @@ def get_model_registry() -> ModelRegistry:
             model_name="claude-haiku-4-5",
         ),
     )
-    model_registry.register_model(
-        "sonnet-latest",
-        AnthropicModel(
-            model_name="claude-sonnet-4-5",
-        ),
-    )
-    model_registry.register_model(
-        "opus-latest",
-        AnthropicModel(
-            model_name="claude-opus-4-5",
-        ),
-    )
+    # Sonnet 5.5 and Opus 5.5 reject a non-default temperature and forced
+    # tool use. Adaptive thinking counts toward max_tokens, so allow more room.
+    for alias, model_name in [
+        ("sonnet-latest", "claude-sonnet-5-5"),
+        ("claude-sonnet-5-5", "claude-sonnet-5-5"),
+        ("opus-latest", "claude-opus-5-5"),
+        ("claude-opus-5-5", "claude-opus-5-5"),
+    ]:
+        model_registry.register_model(
+            alias,
+            AnthropicModel(
+                model_name=model_name,
+                temperature=None,
+                max_tokens=16000,
+                tool_choice=AUTO_TOOL_CHOICE,
+            ),
+        )
     model_registry.register_model(
         "claude-sonnet-5",
         # Sonnet 5 rejects the temperature parameter.
