@@ -60,3 +60,7 @@ PR 162 is ready for review. Sonnet/Opus latest now point at the 5.5 models, with
 ### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:48:10Z
 
 Live check on sonnet-latest (claude-sonnet-5-5) passed. The tool_chaining pipeline ran 4 model calls with tool results in history and finished as a success. hello_world finished in 2 calls. One text-only reply was retried and then called the finish tool. No 400s.
+
+### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T22:05:41Z
+
+Owner said in the console "merge it when ready". PR 162 merged as 189db74 after CI passed. The task stays in Review until the owner accepts it. Causa still needs a Hugin redeploy.
