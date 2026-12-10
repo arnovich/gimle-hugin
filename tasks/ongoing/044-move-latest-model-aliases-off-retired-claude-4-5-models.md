@@ -56,3 +56,7 @@ Owner said in the console: "Yes, fix Hugin" (the registry and client fix for the
 ### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:35:49Z
 
 PR 162 is ready for review. Sonnet/Opus latest now point at the 5.5 models, with tool_choice auto plus retry, and incomplete replies raise. The full suite passes except 4 agent-builder tests that fail because the macOS temp path is a symlink. Not yet verified against the live API: run one real tool loop on sonnet-latest before deploying.
+
+### note · agent/2546d52e-6de5-441e-97a8-dc5cd40cf01c · 2026-12-10T21:48:10Z
+
+Live check on sonnet-latest (claude-sonnet-5-5) passed. The tool_chaining pipeline ran 4 model calls with tool results in history and finished as a success. hello_world finished in 2 calls. One text-only reply was retried and then called the finish tool. No 400s.
